@@ -20,8 +20,9 @@
     button.primary:hover { background: #0369a1; }
     button.secondary { padding: 8px 14px; background: #e2e8f0; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
     .hidden { display: none; }
-    .error { color: #dc2626; font-size: 14px; margin-top: 10px; }
-    .success { color: #16a34a; font-size: 14px; margin-top: 10px; }
+    .error { color: #dc2626; font-size: 14px; margin-top: 10px; background: #fee2e2; padding: 8px; border-radius: 6px; }
+    .success { color: #16a34a; font-size: 14px; margin-top: 10px; background: #dcfce7; padding: 8px; border-radius: 6px; }
+    .status-bar { font-size: 12px; text-align: center; margin-bottom: 12px; padding: 6px; border-radius: 6px; background: #e0f2fe; color: #0369a1; }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; text-align: center; }
     .stat-box { background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; }
     .stat-box strong { display: block; font-size: 20px; color: #0284c7; }
@@ -38,6 +39,8 @@
       <p>Pure Water Delivery & Function Booking</p>
     </header>
 
+    <div id="cloudStatus" class="status-bar">Connecting to Firebase Cloud...</div>
+
     <!-- Auth View -->
     <div id="authView">
       <div class="tabs">
@@ -51,7 +54,7 @@
           <input id="loginPhone" type="tel" required placeholder="Enter mobile number" />
           <label>Password</label>
           <input id="loginPass" type="password" required placeholder="Enter password" />
-          <div id="loginError" class="error"></div>
+          <div id="loginError"></div>
           <button type="submit" class="primary">Login</button>
         </form>
       </div>
@@ -139,6 +142,9 @@
 
     onSnapshot(accountsRef, (snapshot) => {
       accounts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      $('cloudStatus').textContent = `Connected to Cloud (${accounts.length} customers synced)`;
+    }, (error) => {
+      $('cloudStatus').innerHTML = `<span style="color:#dc2626;">Cloud Error: ${error.message}</span>`;
     });
 
     onSnapshot(bookingsRef, (snapshot) => {
@@ -158,29 +164,34 @@
 
     $('registerForm').onsubmit = async (e) => {
       e.preventDefault();
-      const phone = $('regPhone').value.trim();
-      if (accounts.some(x => x.phone === phone)) {
-        $('registerMsg').innerHTML = '<div class="error">An account with this mobile number already exists.</div>';
-        return;
+      $('registerMsg').innerHTML = 'Saving to cloud...';
+      try {
+        const phone = $('regPhone').value.trim();
+        if (accounts.some(x => x.phone === phone)) {
+          $('registerMsg').innerHTML = '<div class="error">An account with this mobile number already exists.</div>';
+          return;
+        }
+        await addDoc(accountsRef, {
+          name: $('regName').value.trim(),
+          phone,
+          pass: $('regPass').value
+        });
+        $('registerMsg').innerHTML = '<div class="success">Account saved to Firebase! You can now log in.</div>';
+        e.target.reset();
+        setTimeout(() => showTab('login'), 1000);
+      } catch (err) {
+        $('registerMsg').innerHTML = `<div class="error">Save failed: ${err.message}</div>`;
       }
-      await addDoc(accountsRef, {
-        name: $('regName').value.trim(),
-        phone,
-        pass: $('regPass').value
-      });
-      $('registerMsg').innerHTML = '<div class="success">Account created in cloud! You can now log in from any device.</div>';
-      e.target.reset();
-      showTab('login');
     };
 
     $('loginForm').onsubmit = (e) => {
       e.preventDefault();
       const a = accounts.find(x => x.phone === $('loginPhone').value.trim() && x.pass === $('loginPass').value);
       if (!a) {
-        $('loginError').textContent = 'Mobile number or password is incorrect.';
+        $('loginError').innerHTML = '<div class="error">Mobile number or password is incorrect.</div>';
         return;
       }
-      $('loginError').textContent = '';
+      $('loginError').innerHTML = '';
       current = a;
       $('authView').classList.add('hidden');
       $('customerView').classList.remove('hidden');
@@ -206,17 +217,22 @@
 
     $('bookingForm').onsubmit = async (e) => {
       e.preventDefault();
-      await addDoc(bookingsRef, {
-        phone: current.phone,
-        type: $('eventType').value,
-        date: $('eventDate').value,
-        qty: Number($('jarQty').value),
-        address: $('eventAddress').value,
-        note: $('eventNote').value,
-        status: 'Pending'
-      });
-      $('bookingMsg').innerHTML = '<div class="success">Booking request saved to cloud!</div>';
-      e.target.reset();
+      $('bookingMsg').innerHTML = 'Saving booking...';
+      try {
+        await addDoc(bookingsRef, {
+          phone: current.phone,
+          type: $('eventType').value,
+          date: $('eventDate').value,
+          qty: Number($('jarQty').value),
+          address: $('eventAddress').value,
+          note: $('eventNote').value,
+          status: 'Pending'
+        });
+        $('bookingMsg').innerHTML = '<div class="success">Booking request saved to Firebase!</div>';
+        e.target.reset();
+      } catch (err) {
+        $('bookingMsg').innerHTML = `<div class="error">Booking failed: ${err.message}</div>`;
+      }
     };
 
     $('logoutBtn').onclick = () => {
