@@ -73,4 +73,118 @@ $('bookingForm').onsubmit=e=>{e.preventDefault();let b=getBookings();b.push({pho
 $('logoutBtn').onclick=()=>{current=null;$('customerView').classList.add('hidden');$('authView').classList.remove('hidden');$('loginForm').reset()};
 $('eventDate').min=new Date().toISOString().slice(0,10);
 </script>
+ <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+  import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyC2faxTW4hXUjlqkAvFfph2NbyDZfOFFhU",
+    authDomain: "manoram-ro-water-6c906.firebaseapp.com",
+    projectId: "manoram-ro-water-6c906",
+    storageBucket: "manoram-ro-water-6c906.firebasestorage.app",
+    messagingSenderId: "62363992921",
+    appId: "1:62363992921:web:962e3bdc5ed5bc6fc3c248"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const accountsRef = collection(db, "customers");
+  const bookingsRef = collection(db, "bookings");
+
+  let accounts = [];
+  let bookings = [];
+  let current = null;
+  const $ = id => document.getElementById(id);
+
+  onSnapshot(accountsRef, (snapshot) => {
+    accounts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  });
+
+  onSnapshot(bookingsRef, (snapshot) => {
+    bookings = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    if (current) renderCustomer();
+  });
+
+  function showTab(which) {
+    $('loginCard').classList.toggle('hidden', which !== 'login');
+    $('registerCard').classList.toggle('hidden', which !== 'register');
+    $('loginTab').classList.toggle('active', which === 'login');
+    $('registerTab').classList.toggle('active', which === 'register');
+  }
+
+  $('loginTab').onclick = () => showTab('login');
+  $('registerTab').onclick = () => showTab('register');
+
+  $('registerForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const phone = $('regPhone').value.trim();
+    if (accounts.some(x => x.phone === phone)) {
+      $('registerMsg').innerHTML = '<div class="error">An account with this mobile number already exists.</div>';
+      return;
+    }
+    await addDoc(accountsRef, {
+      name: $('regName').value.trim(),
+      phone,
+      pass: $('regPass').value
+    });
+    $('registerMsg').innerHTML = '<div class="success">Account created in cloud! You can now log in from any device.</div>';
+    e.target.reset();
+    showTab('login');
+  };
+
+  $('loginForm').onsubmit = (e) => {
+    e.preventDefault();
+    const a = accounts.find(x => x.phone === $('loginPhone').value.trim() && x.pass === $('loginPass').value);
+    if (!a) {
+      $('loginError').textContent = 'Mobile number or password is incorrect.';
+      return;
+    }
+    $('loginError').textContent = '';
+    current = a;
+    $('authView').classList.add('hidden');
+    $('customerView').classList.remove('hidden');
+    renderCustomer();
+  };
+
+  function renderCustomer() {
+    $('welcomeName').textContent = 'Welcome, ' + current.name;
+    $('jarCount').textContent = '—';
+    $('paidCount').textContent = '—';
+    $('balanceCount').textContent = '—';
+    const mine = bookings.filter(b => b.phone === current.phone);
+    $('bookingList').innerHTML = mine.length
+      ? '<table><thead><tr><th>Function</th><th>Date</th><th>Jars</th><th>Status</th></tr></thead><tbody>' +
+        mine.map(b => `<tr><td>${esc(b.type)}</td><td>${esc(b.date)}</td><td>${b.qty}</td><td><span class="pill">${esc(b.status)}</span></td></tr>`).join('') +
+        '</tbody></table>'
+      : 'No booking requests yet.';
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  $('bookingForm').onsubmit = async (e) => {
+    e.preventDefault();
+    await addDoc(bookingsRef, {
+      phone: current.phone,
+      type: $('eventType').value,
+      date: $('eventDate').value,
+      qty: Number($('jarQty').value),
+      address: $('eventAddress').value,
+      note: $('eventNote').value,
+      status: 'Pending'
+    });
+    $('bookingMsg').innerHTML = '<div class="success">Booking request saved to cloud!</div>';
+    e.target.reset();
+  };
+
+  $('logoutBtn').onclick = () => {
+    current = null;
+    $('customerView').classList.add('hidden');
+    $('authView').classList.remove('hidden');
+    $('loginForm').reset();
+  };
+
+  $('eventDate').min = new Date().toISOString().slice(0, 10);
+</script>
 </body></html>
