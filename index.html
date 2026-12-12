@@ -1,249 +1,1606 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Manoram RO Water - Customer Portal</title>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #f0f4f8; color: #1e293b; padding: 20px; }
-    .container { max-width: 600px; margin: 0 auto; }
-    header { text-align: center; margin-bottom: 24px; }
-    header h1 { margin: 0; color: #0284c7; }
-    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
-    .tabs { display: flex; gap: 10px; margin-bottom: 16px; }
-    .tabs button { flex: 1; padding: 10px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    .tabs button.active { background: #0284c7; color: #fff; border-color: #0284c7; }
-    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; margin-top: 12px; }
-    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-    button.primary { width: 100%; margin-top: 16px; padding: 12px; background: #0284c7; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; }
-    button.primary:hover { background: #0369a1; }
-    button.secondary { padding: 8px 14px; background: #e2e8f0; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
-    .hidden { display: none; }
-    .error { color: #dc2626; font-size: 14px; margin-top: 10px; background: #fee2e2; padding: 8px; border-radius: 6px; }
-    .success { color: #16a34a; font-size: 14px; margin-top: 10px; background: #dcfce7; padding: 8px; border-radius: 6px; }
-    .status-bar { font-size: 13px; text-align: center; margin-bottom: 16px; padding: 8px; border-radius: 6px; background: #e0f2fe; color: #0369a1; font-weight: 500; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; text-align: center; }
-    .stat-box { background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; }
-    .stat-box strong { display: block; font-size: 20px; color: #0284c7; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
-    .pill { background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2563eb">
+<title>Manoran RO Water</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+  .card { background: white; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .btn-primary { background: #2563eb; color: white; border-radius: 9999px; font-weight: 500; transition: background 0.15s; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .input { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; width: 100%; outline: none; background: white; }
+  .input:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,0.3); }
+  .badge { border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
+  .calendar-day { width: 40px; height: 40px; margin: 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 14px; position: relative; }
+  .calendar-day.delivered { background: #dbeafe; color: #1e40af; font-weight: 600; }
+  .jar-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: #1d4ed8;
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    line-height: 1;
+  }
+  .nav-blur { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }
+  .modal { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal-content { background: white; border-radius: 16px; max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto; }
+</style>
 </head>
-<body>
-  <div class="container">
-    <header>
-      <h1>Manoram RO Water</h1>
-      <p>Pure Water Delivery & Function Booking</p>
-    </header>
+<body class="min-h-screen">
+<div id="app"></div>
+<div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-    <!-- Cloud Status Banner -->
-    <div id="cloudStatus" class="status-bar">Connecting to Firebase Cloud...</div>
-
-    <!-- Auth View -->
-    <div id="authView">
-      <div class="tabs">
-        <button id="loginTab" class="active">Customer Login</button>
-        <button id="registerTab">Create Account</button>
-      </div>
-
-      <div id="loginCard" class="card">
-        <form id="loginForm">
-          <label>Mobile Number</label>
-          <input id="loginPhone" type="tel" required placeholder="Enter mobile number" />
-          <label>Password</label>
-          <input id="loginPass" type="password" required placeholder="Enter password" />
-          <div id="loginError"></div>
-          <button type="submit" class="primary">Login</button>
-        </form>
-      </div>
-
-      <div id="registerCard" class="card hidden">
-        <form id="registerForm">
-          <label>Full Name</label>
-          <input id="regName" type="text" required placeholder="Your name" />
-          <label>Mobile Number</label>
-          <input id="regPhone" type="tel" required placeholder="10-digit mobile number" />
-          <label>Create Password</label>
-          <input id="regPass" type="password" required placeholder="Create password" />
-          <div id="registerMsg"></div>
-          <button type="submit" class="primary">Register Account</button>
-        </form>
-      </div>
-    </div>
-
-    <!-- Customer Dashboard -->
-    <div id="customerView" class="hidden">
-      <div class="card">
-        <div class="topbar">
-          <h2 id="welcomeName" style="margin:0;">Welcome</h2>
-          <button id="logoutBtn" class="secondary">Logout</button>
-        </div>
-        <div class="stats">
-          <div class="stat-box"><span>Jars</span><strong id="jarCount">—</strong></div>
-          <div class="stat-box"><span>Paid</span><strong id="paidCount">—</strong></div>
-          <div class="stat-box"><span>Balance</span><strong id="balanceCount">—</strong></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">Book Water Jars for Function / Event</h3>
-        <form id="bookingForm">
-          <label>Function / Event Type</label>
-          <select id="eventType" required>
-            <option value="Marriage / Wedding">Marriage / Wedding</option>
-            <option value="Birthday Party">Birthday Party</option>
-            <option value="Religious / Puja">Religious / Puja</option>
-            <option value="Office / Other">Office / Other</option>
-          </select>
-          <label>Event Date</label>
-          <input id="eventDate" type="date" required />
-          <label>Number of Water Jars</label>
-          <input id="jarQty" type="number" min="1" required placeholder="e.g. 20" />
-          <label>Delivery Address</label>
-          <textarea id="eventAddress" rows="2" required placeholder="Full address"></textarea>
-          <label>Additional Note (Optional)</label>
-          <input id="eventNote" type="text" placeholder="Time or special instructions" />
-          <div id="bookingMsg"></div>
-          <button type="submit" class="primary">Submit Booking Request</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">Your Booking Requests</h3>
-        <div id="bookingList">Loading...</div>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
-    import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
-
-   const firebaseConfig = {
-  apiKey: "AIzaSyC2faxTW4hXUjlqkAvFfph2NbyDZfOFFhU",
-  authDomain: "manoram-ro-water-6c906.firebaseapp.com",
-  projectId: "manoram-ro-water-6c906",
-  storageBucket: "manoram-ro-water-6c906.firebasestorage.app",
-  messagingSenderId: "62363992921",
-  appId: "1:62363992921:web:962e3bdc5ed5bc6fc3c248"
+<script>
+// Firebase & App Configuration for Manoran RO Water
+window.MANORAN_CONFIG = {
+  FIREBASE_CONFIG: {
+    apiKey: 'AIzaSyC2faxTW4hXUjlqkAvFfph2NbyDZfOFFhU',
+    authDomain: 'manoram-ro-water-6c906.firebaseapp.com',
+    databaseURL: 'https://manoram-ro-water-6c906-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'manoram-ro-water-6c906',
+    storageBucket: 'manoram-ro-water-6c906.firebasestorage.app',
+    messagingSenderId: '62363992921',
+    appId: '1:62363992921:web:962e3bdc5ed5bc6fc3c248'
+  },
+  ADMIN_PASSWORD: 'Vinay$3232$',
+  BOOKING_PRICE: 25,
+  SUPPORT_PHONE: '8840636312',
+  BRAND_NAME: 'Manoran RO Water'
 };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    const accountsRef = collection(db, "customers");
-    const bookingsRef = collection(db, "bookings");
+const CFG = window.MANORAN_CONFIG || {};
+const ADMIN_PASSWORD = CFG.ADMIN_PASSWORD || 'Vinay$3232$';
+const BOOKING_PRICE = Number(CFG.BOOKING_PRICE) || 25;
+const SUPPORT_PHONE = CFG.SUPPORT_PHONE || '8840636312';
+const BRAND_NAME = CFG.BRAND_NAME || 'Manoran RO Water';
+const FB_ROOT = 'manoran_ro';
 
-    let accounts = [];
-    let bookings = [];
-    let current = null;
-    const $ = id => document.getElementById(id);
+const DEFAULT_CUSTOMERS = [
+  { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{ date: getTodayStr(), jars: 1 }], payments: [{ date: getTodayStr(), amount: 20 }], pendingRequest: 0, skippedDate: null },
+  { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0, skippedDate: null },
+  { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0, skippedDate: null },
+  { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0, skippedDate: null },
+  { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0, skippedDate: null }
+];
 
-    onSnapshot(accountsRef, (snapshot) => {
-      accounts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      $('cloudStatus').textContent = `Connected to Firebase Cloud (${accounts.length} customers synced)`;
-    }, (error) => {
-      $('cloudStatus').innerHTML = `<span style="color:#dc2626;">Cloud Error: ${error.message}</span>`;
-    });
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
 
-    onSnapshot(bookingsRef, (snapshot) => {
-      bookings = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      if (current) renderCustomer();
-    });
+function formatDateLocal(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
 
-    function showTab(which) {
-      $('loginCard').classList.toggle('hidden', which !== 'login');
-      $('registerCard').classList.toggle('hidden', which !== 'register');
-      $('loginTab').classList.toggle('active', which === 'login');
-      $('registerTab').classList.toggle('active', which === 'register');
-    }
+function getTodayStr() {
+  return formatDateLocal(new Date());
+}
 
-    $('loginTab').onclick = () => showTab('login');
-    $('registerTab').onclick = () => showTab('register');
+function getTomorrowStr() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return formatDateLocal(d);
+}
 
-    $('registerForm').onsubmit = async (e) => {
-      e.preventDefault();
-      $('registerMsg').innerHTML = 'Saving to cloud...';
-      try {
-        const phone = $('regPhone').value.trim();
-        if (accounts.some(x => x.phone === phone)) {
-          $('registerMsg').innerHTML = '<div class="error">An account with this mobile number already exists.</div>';
-          return;
-        }
-        await addDoc(accountsRef, {
-          name: $('regName').value.trim(),
-          phone,
-          pass: $('regPass').value
-        });
-        $('registerMsg').innerHTML = '<div class="success">Account saved to Firebase! You can now log in.</div>';
-        e.target.reset();
-        setTimeout(() => showTab('login'), 1000);
-      } catch (err) {
-        $('registerMsg').innerHTML = `<div class="error">Save failed: ${err.message}</div>`;
-      }
+function getYesterdayStr() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return formatDateLocal(d);
+}
+
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function showToast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `fixed bottom-5 right-5 z-50 text-sm px-4 py-2.5 rounded-xl shadow-lg ${isError ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'}`;
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => {
+    el.classList.add('hidden');
+  }, 2800);
+}
+
+function parseFirebaseSnippet(text) {
+  const keys = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+  const out = {};
+  keys.forEach(k => {
+    const m = String(text || '').match(new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`));
+    if (m) out[k] = m[1].trim();
+  });
+  return out;
+}
+
+function getFirebaseCredentials() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem('manoran_firebase_cfg') || '{}') || {};
+  } catch {
+    saved = {};
+  }
+  const base = CFG.FIREBASE_CONFIG || {};
+  const merged = {
+    apiKey: (base.apiKey || saved.apiKey || '').trim(),
+    authDomain: (base.authDomain || saved.authDomain || '').trim(),
+    databaseURL: (base.databaseURL || saved.databaseURL || '').trim().replace(/\/+$/, ''),
+    projectId: (base.projectId || saved.projectId || '').trim(),
+    storageBucket: (base.storageBucket || saved.storageBucket || '').trim(),
+    messagingSenderId: (base.messagingSenderId || saved.messagingSenderId || '').trim(),
+    appId: (base.appId || saved.appId || '').trim()
+  };
+  if (!merged.databaseURL && merged.projectId) {
+    merged.databaseURL = `https://${merged.projectId}-default-rtdb.firebaseio.com`;
+  }
+  const enabled = Boolean(merged.apiKey && merged.databaseURL && window.firebase);
+  return { config: merged, enabled };
+}
+
+function normalizeCollection(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.filter(Boolean);
+  return Object.values(val).filter(Boolean);
+}
+
+function normalizeCustomer(raw, keyId) {
+  return {
+    id: Number(raw.id || keyId),
+    name: raw.name || '',
+    pin: String(raw.pin || ''),
+    jarPrice: Number(raw.jarPrice ?? 20),
+    mode: raw.mode || 'Daily',
+    jarsPerDay: Number(raw.jarsPerDay ?? 1),
+    pendingRequest: Number(raw.pendingRequest ?? 0),
+    skippedDate: raw.skippedDate || null,
+    mobile: raw.mobile || '',
+    address: raw.address || '',
+    bookingInfo: raw.bookingInfo || null,
+    deliveries: normalizeCollection(raw.deliveries).map(d => ({
+      date: d.date,
+      jars: Number(d.jars || 0)
+    })),
+    payments: normalizeCollection(raw.payments).map(p => ({
+      date: p.date,
+      amount: Number(p.amount || 0)
+    }))
+  };
+}
+
+function normalizeBooking(raw, keyId) {
+  return {
+    id: Number(raw.id || keyId),
+    name: raw.name || '',
+    mobile: raw.mobile || '',
+    address: raw.address || '',
+    jars: Number(raw.jars || 1),
+    date: raw.date || '',
+    time: raw.time || '',
+    total: Number(raw.total || 0),
+    status: raw.status || 'pending',
+    customerId: raw.customerId ? Number(raw.customerId) : null,
+    created: raw.created || ''
+  };
+}
+
+const nowDate = new Date();
+const state = {
+  currentView: sessionStorage.getItem('manoran_view') || 'landing',
+  ownerLoggedIn: sessionStorage.getItem('manoran_owner') === '1',
+  currentCustomerId: sessionStorage.getItem('manoran_cust_id') ? Number(sessionStorage.getItem('manoran_cust_id')) : null,
+  editingCustomerId: null,
+  calendarYear: nowDate.getFullYear(),
+  calendarMonth: nowDate.getMonth(),
+  searchQuery: '',
+  showCloudModal: false,
+  syncStatus: 'local', // 'local' | 'connecting' | 'live' | 'error'
+  lastError: '',
+  lastSyncedAt: null,
+  customers: [],
+  bookings: []
+};
+
+let fbApp = null;
+let fbDb = null;
+let fbRootRef = null;
+let fbConnectedRef = null;
+let seedingStarted = false;
+const broadcast = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('manoran_ro_sync') : null;
+
+function setView(view) {
+  state.currentView = view;
+  sessionStorage.setItem('manoran_view', view);
+}
+
+function getCurrentCustomer() {
+  if (!state.currentCustomerId) return null;
+  return state.customers.find(c => Number(c.id) === Number(state.currentCustomerId)) || null;
+}
+
+function getEditingCustomer() {
+  if (!state.editingCustomerId) return null;
+  return state.customers.find(c => Number(c.id) === Number(state.editingCustomerId)) || null;
+}
+
+function loadLocalData() {
+  const rawCust = localStorage.getItem('manoran_customers');
+  const rawBook = localStorage.getItem('manoran_bookings');
+  state.customers = rawCust ? JSON.parse(rawCust) : JSON.parse(JSON.stringify(DEFAULT_CUSTOMERS));
+  state.bookings = rawBook ? JSON.parse(rawBook) : [];
+  if (!rawCust) {
+    localStorage.setItem('manoran_customers', JSON.stringify(state.customers));
+  }
+}
+
+function saveLocalData(emitBroadcast = true) {
+  localStorage.setItem('manoran_customers', JSON.stringify(state.customers));
+  localStorage.setItem('manoran_bookings', JSON.stringify(state.bookings));
+  state.lastSyncedAt = new Date().toLocaleTimeString();
+  if (emitBroadcast && broadcast) {
+    broadcast.postMessage({ type: 'sync' });
+  }
+}
+
+async function seedFirebaseIfEmpty(rootData) {
+  if (!fbDb || seedingStarted) return;
+  if (rootData && rootData.initialized) return;
+  if (rootData && rootData.customers && Object.keys(rootData.customers).length > 0) return;
+
+  seedingStarted = true;
+  const seedCustomers = {};
+  DEFAULT_CUSTOMERS.forEach(c => {
+    const deliveriesMap = {};
+    (c.deliveries || []).forEach((d, idx) => { deliveriesMap[`seed_d_${idx}`] = d; });
+    const paymentsMap = {};
+    (c.payments || []).forEach((p, idx) => { paymentsMap[`seed_p_${idx}`] = p; });
+    seedCustomers[String(c.id)] = {
+      id: c.id,
+      name: c.name,
+      pin: c.pin,
+      jarPrice: c.jarPrice,
+      mode: c.mode,
+      jarsPerDay: c.jarsPerDay,
+      pendingRequest: 0,
+      skippedDate: null,
+      deliveries: deliveriesMap,
+      payments: paymentsMap
     };
+  });
 
-    $('loginForm').onsubmit = (e) => {
-      e.preventDefault();
-      const a = accounts.find(x => x.phone === $('loginPhone').value.trim() && x.pass === $('loginPass').value);
-      if (!a) {
-        $('loginError').innerHTML = '<div class="error">Mobile number or password is incorrect.</div>';
+  try {
+    await fbDb.ref(FB_ROOT).update({
+      initialized: true,
+      customers: seedCustomers
+    });
+  } catch (err) {
+    console.error('Firebase seed error:', err);
+  }
+}
+
+async function initDataLayer() {
+  if (fbRootRef) {
+    try { fbRootRef.off(); } catch {}
+    fbRootRef = null;
+  }
+  if (fbConnectedRef) {
+    try { fbConnectedRef.off(); } catch {}
+    fbConnectedRef = null;
+  }
+  if (fbApp) {
+    try { await fbApp.delete(); } catch {}
+    fbApp = null;
+    fbDb = null;
+  }
+  seedingStarted = false;
+  state.lastError = '';
+
+  const creds = getFirebaseCredentials();
+  if (!creds.enabled) {
+    state.syncStatus = 'local';
+    loadLocalData();
+    render();
+    return;
+  }
+
+  state.syncStatus = 'connecting';
+  render();
+
+  try {
+    fbApp = window.firebase.initializeApp(creds.config, 'manoran_' + Date.now());
+    fbDb = fbApp.database();
+
+    fbConnectedRef = fbDb.ref('.info/connected');
+    fbConnectedRef.on('value', (snap) => {
+      if (snap.val() === true && state.syncStatus !== 'error') {
+        state.syncStatus = 'live';
+        render();
+      }
+    });
+
+    fbRootRef = fbDb.ref(FB_ROOT);
+    fbRootRef.on('value', async (snapshot) => {
+      const data = snapshot.val();
+      if (!data || (!data.initialized && !data.customers)) {
+        await seedFirebaseIfEmpty(data);
         return;
       }
-      $('loginError').innerHTML = '';
-      current = a;
-      $('authView').classList.add('hidden');
-      $('customerView').classList.remove('hidden');
-      renderCustomer();
-    };
 
-    function renderCustomer() {
-      $('welcomeName').textContent = 'Welcome, ' + current.name;
-      $('jarCount').textContent = '—';
-      $('paidCount').textContent = '—';
-      $('balanceCount').textContent = '—';
-      const mine = bookings.filter(b => b.phone === current.phone);
-      $('bookingList').innerHTML = mine.length
-        ? '<table><thead><tr><th>Function</th><th>Date</th><th>Jars</th><th>Status</th></tr></thead><tbody>' +
-          mine.map(b => `<tr><td>${esc(b.type)}</td><td>${esc(b.date)}</td><td>${b.qty}</td><td><span class="pill">${esc(b.status)}</span></td></tr>`).join('') +
-          '</tbody></table>'
-        : 'No booking requests yet.';
+      const custObj = data.customers || {};
+      const bookObj = data.bookings || {};
+
+      state.customers = Object.entries(custObj)
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([k, v]) => normalizeCustomer(v, k))
+        .sort((a, b) => a.id - b.id);
+
+      state.bookings = Object.entries(bookObj)
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([k, v]) => normalizeBooking(v, k))
+        .sort((a, b) => b.id - a.id);
+
+      state.syncStatus = 'live';
+      state.lastError = '';
+      state.lastSyncedAt = new Date().toLocaleTimeString();
+      render();
+    }, (error) => {
+      console.error('Firebase listener error:', error);
+      state.syncStatus = 'error';
+      state.lastError = error.message || 'Permission denied or invalid databaseURL';
+      render();
+    });
+  } catch (e) {
+    console.error('Firebase init failed:', e);
+    state.syncStatus = 'error';
+    state.lastError = e.message || 'Invalid Firebase configuration';
+    loadLocalData();
+    render();
+  }
+}
+
+if (broadcast) {
+  broadcast.onmessage = () => {
+    if (!fbDb) {
+      loadLocalData();
+      render();
     }
+  };
+}
 
-    function esc(s) {
-      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+window.addEventListener('storage', (e) => {
+  if (!fbDb && (e.key === 'manoran_customers' || e.key === 'manoran_bookings')) {
+    loadLocalData();
+    render();
+  }
+});
+
+function syncBadgeHtml() {
+  if (state.syncStatus === 'live') {
+    return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full" title="Synced live with Firebase"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Live Firebase</span>`;
+  }
+  if (state.syncStatus === 'connecting') {
+    return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full"><span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>Connecting</span>`;
+  }
+  if (state.syncStatus === 'error') {
+    return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full" title="${escapeHtml(state.lastError)}">Firebase Error</span>`;
+  }
+  return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full" title="Add Firebase config in Owner Admin -> Cloud Setup for multi-phone sync">Local Mode</span>`;
+}
+
+function getTotals() {
+  let billed = 0;
+  let collected = 0;
+  state.customers.forEach(c => {
+    const jars = (c.deliveries || []).reduce((s, d) => s + Number(d.jars || 0), 0);
+    billed += jars * Number(c.jarPrice || 0);
+    collected += (c.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+  });
+  return { billed, collected, pending: billed - collected };
+}
+
+function isCustomerDueToday(c, today) {
+  const alreadyDeliveredToday = (c.deliveries || []).some(d => d.date === today);
+  if (alreadyDeliveredToday || c.skippedDate === today) return false;
+  if (Number(c.pendingRequest || 0) > 0) return true;
+  if (c.mode === 'Daily') return true;
+  if (c.mode === 'Alternate') {
+    const yesterday = getYesterdayStr();
+    const deliveredYesterday = (c.deliveries || []).some(d => d.date === yesterday);
+    return !deliveredYesterday;
+  }
+  return false;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (!app) return;
+
+  if (state.currentView === 'customerDash' && !getCurrentCustomer()) {
+    setView('customerLogin');
+  }
+  const ownerViews = ['ownerDash', 'addCustomer', 'records', 'deliveries', 'bookings', 'editCustomer'];
+  if (ownerViews.includes(state.currentView) && !state.ownerLoggedIn) {
+    setView('ownerLogin');
+  }
+
+  let html = '';
+  switch (state.currentView) {
+    case 'landing': html = landingView(); break;
+    case 'customerLogin': html = customerLoginView(); break;
+    case 'customerDash': html = customerDashView(); break;
+    case 'ownerLogin': html = ownerLoginView(); break;
+    case 'ownerDash': html = ownerDashView(); break;
+    case 'addCustomer': html = addCustomerView(); break;
+    case 'records': html = recordsView(); break;
+    case 'deliveries': html = deliveriesView(); break;
+    case 'bookOrder': html = bookOrderView(); break;
+    case 'bookings': html = bookingsView(); break;
+    case 'editCustomer': html = editCustomerView(); break;
+    default: html = landingView();
+  }
+  if (state.showCloudModal) {
+    html += cloudSetupModal();
+  }
+  app.innerHTML = html;
+  attachEvents();
+}
+
+function navigate(view) {
+  setView(view);
+  render();
+}
+
+function landingView() {
+  return `
+  <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-sky-50">
+    <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold shrink-0">RO</div>
+          <span class="font-semibold text-slate-800 text-base sm:text-lg truncate">${escapeHtml(BRAND_NAME)}</span>
+          <span class="hidden sm:inline-flex">${syncBadgeHtml()}</span>
+        </div>
+        <div class="flex gap-2 sm:gap-4 items-center shrink-0">
+          <button onclick="navigate('bookOrder')" class="text-sm text-slate-600 hover:text-slate-900 hidden sm:inline">Book Order</button>
+          <button onclick="navigate('customerLogin')" class="text-sm text-slate-600 hover:text-slate-900">Customer sign in</button>
+          <button onclick="navigate('ownerLogin')" class="text-sm bg-blue-600 text-white px-4 py-2 rounded-full">Owner admin</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 pt-12 pb-20">
+      <div class="text-center mb-10">
+        <div class="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 text-xs font-medium px-4 py-1.5 rounded-full mb-5">
+          <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span> LOCAL RO WATER DELIVERY
+        </div>
+        <h1 class="text-4xl sm:text-5xl md:text-6xl font-bold text-slate-900 leading-tight mb-4">
+          The easy way<br>to keep your<br><span class="text-blue-600">water flowing.</span>
+        </h1>
+        <p class="text-lg text-slate-600 max-w-xl mx-auto mb-6">Reliable RO water jars for homes, shops, and everyday routines.</p>
+        
+        <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-full px-5 py-2 text-sm shadow-sm mb-8">
+          <span class="text-slate-500">Customer Support:</span>
+          <a href="tel:${escapeHtml(SUPPORT_PHONE)}" class="font-semibold text-blue-600">${escapeHtml(SUPPORT_PHONE)}</a>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-4 justify-center mb-10">
+          <button onclick="navigate('bookOrder')" class="btn-primary px-8 py-4 text-lg shadow-lg shadow-blue-200">Book Order →</button>
+          <button onclick="navigate('customerLogin')" class="bg-white border border-slate-200 px-8 py-4 rounded-full text-lg hover:bg-slate-50">Customer portal</button>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-8 items-center">
+        <div class="relative">
+          <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-100">
+            <div class="w-36 h-44 mx-auto bg-gradient-to-b from-blue-100 to-blue-50 rounded-2xl flex flex-col items-center justify-center border-2 border-blue-200">
+              <div class="text-5xl font-bold text-blue-600">RO</div>
+              <div class="text-xs text-blue-500 tracking-widest mt-1">PURE WATER</div>
+            </div>
+            <div class="absolute -top-3 left-2 bg-white rounded-2xl shadow-lg px-4 py-3 text-sm">
+              <div class="flex items-center gap-2 text-blue-600 font-medium">💧 Fresh at your door</div>
+              <div class="text-xs text-slate-400 mt-0.5">On the schedule you choose</div>
+            </div>
+            <div class="absolute top-16 -right-2 bg-white rounded-2xl shadow-lg px-4 py-3 text-sm">
+              <div class="flex items-center gap-2 text-emerald-600 font-medium">✓ Clean. Consistent. Local.</div>
+            </div>
+          </div>
+        </div>
+        <div class="space-y-4">
+          <div class="card p-5 flex items-start gap-4">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 text-xl">📦</div>
+            <div>
+              <div class="font-semibold">Daily or On-request</div>
+              <div class="text-sm text-slate-500">Flexible delivery plans for every home</div>
+            </div>
+          </div>
+          <div class="card p-5 flex items-start gap-4">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 text-xl">✓</div>
+            <div>
+              <div class="font-semibold">Track &amp; Pay easily</div>
+              <div class="text-sm text-slate-500">View live history and settle bills in one place</div>
+            </div>
+          </div>
+          <div class="card p-5 flex items-start gap-4">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 text-xl">📞</div>
+            <div>
+              <div class="font-semibold">Need help?</div>
+              <div class="text-sm text-slate-500">Call <strong class="text-blue-600">${escapeHtml(SUPPORT_PHONE)}</strong> for support</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3 text-sm text-slate-500 pt-2">
+            <div class="flex items-center gap-3">
+              <div class="flex -space-x-2">
+                <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-medium">V</div>
+                <div class="w-8 h-8 rounded-full bg-slate-300 flex items-center justify-center text-xs font-medium">S</div>
+                <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-medium">R</div>
+              </div>
+              <span>Simple service for <strong class="text-slate-700">${state.customers.length} local homes</strong></span>
+            </div>
+            <span class="sm:hidden">${syncBadgeHtml()}</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>`;
+}
+
+function customerLoginView() {
+  return `
+  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center gap-2 text-emerald-600 text-sm font-medium mb-2">
+          <span class="w-2 h-2 bg-emerald-500 rounded-full"></span> View-only by design
+        </div>
+        <p class="text-xs text-slate-400">Updates automatically on your phone whenever the owner records a delivery or payment.</p>
+      </div>
+      <div class="card p-8">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-xl font-semibold">Customer sign in</h2>
+          ${syncBadgeHtml()}
+        </div>
+        <label class="text-sm text-slate-600 block mb-1">Your name</label>
+        <input id="custName" class="input mb-4" placeholder="Enter your name" onkeydown="if(event.key==='Enter') customerLogin()">
+        <label class="text-sm text-slate-600 block mb-1">4-digit PIN</label>
+        <input id="custPin" type="password" inputmode="numeric" maxlength="4" class="input mb-6" placeholder="••••" onkeydown="if(event.key==='Enter') customerLogin()">
+        <button onclick="customerLogin()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-3 rounded-xl font-medium">Open my record</button>
+      </div>
+      <div class="text-center mt-6">
+        <button onclick="navigate('landing')" class="text-sm text-slate-500">← Back to home</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function customerLogin() {
+  const name = (document.getElementById('custName')?.value || '').trim().toLowerCase();
+  const pin = (document.getElementById('custPin')?.value || '').trim();
+  const cust = state.customers.find(c => c.name.trim().toLowerCase() === name && String(c.pin) === pin);
+  if (cust) {
+    state.currentCustomerId = cust.id;
+    sessionStorage.setItem('manoran_cust_id', String(cust.id));
+    setView('customerDash');
+    render();
+  } else {
+    showToast('Invalid name or PIN', true);
+  }
+}
+
+function changeCalendarMonth(delta) {
+  let m = state.calendarMonth + delta;
+  let y = state.calendarYear;
+  if (m < 0) { m = 11; y -= 1; }
+  if (m > 11) { m = 0; y += 1; }
+  state.calendarMonth = m;
+  state.calendarYear = y;
+  render();
+}
+
+function customerDashView() {
+  const c = getCurrentCustomer();
+  if (!c) return customerLoginView();
+
+  const jars = (c.deliveries || []).reduce((s, d) => s + Number(d.jars || 0), 0);
+  const total = jars * Number(c.jarPrice || 0);
+  const paid = (c.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const pending = total - paid;
+
+  const year = state.calendarYear;
+  const month = state.calendarMonth;
+  const monthPrefix = `${year}-${pad2(month + 1)}-`;
+  const monthLabel = new Date(year, month, 1).toLocaleString('en-US', { month: 'short', year: 'numeric' });
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOffset = new Date(year, month, 1).getDay();
+  const monthDeliveries = (c.deliveries || []).filter(d => d.date && d.date.startsWith(monthPrefix));
+  const monthJars = monthDeliveries.reduce((s, d) => s + Number(d.jars || 0), 0);
+  const monthTotal = monthJars * Number(c.jarPrice || 0);
+
+  let calendarCells = '';
+  for (let i = 0; i < firstDayOffset; i++) {
+    calendarCells += '<div></div>';
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${monthPrefix}${pad2(day)}`;
+    const jarsOnDay = monthDeliveries
+      .filter(del => del.date === dateStr)
+      .reduce((s, del) => s + Number(del.jars || 0), 0);
+    const delivered = jarsOnDay > 0;
+    calendarCells += `<div class="calendar-day ${delivered ? 'delivered' : 'text-slate-400'}">${day}${delivered ? `<span class="jar-badge">${jarsOnDay}</span>` : ''}</div>`;
+  }
+
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
+          <span class="font-semibold">${escapeHtml(BRAND_NAME)}</span>
+          ${syncBadgeHtml()}
+        </div>
+        <button onclick="customerSignOut()" class="text-sm text-slate-500 hover:text-slate-800">Sign out</button>
+      </div>
+    </header>
+    <main class="max-w-2xl mx-auto px-4 py-8">
+      <div class="text-xs text-slate-400 tracking-wider mb-1">MY WATER DESK</div>
+      <h1 class="text-3xl font-bold text-slate-900 mb-1">Welcome, ${escapeHtml(c.name)}</h1>
+      <p class="text-slate-500 mb-2">Your personal delivery record, kept simple.</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge bg-slate-100 text-slate-500 text-xs">Read-only</span>
+        ${Number(c.pendingRequest || 0) > 0 ? `<span class="badge bg-amber-50 text-amber-700 text-xs">${c.pendingRequest} extra jar request pending</span>` : ''}
+      </div>
+
+      <div class="card p-6 mt-6">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 shrink-0">📍</div>
+          <div>
+            <div class="text-sm text-slate-500">Your plan</div>
+            <div class="font-semibold">${escapeHtml(c.mode)}</div>
+            <div class="text-sm text-slate-500">₹${Number(c.jarPrice)} per jar${c.jarsPerDay > 1 ? ` · ${c.jarsPerDay} jars/delivery` : ''}</div>
+            ${c.bookingInfo ? `<div class="text-xs text-blue-600 mt-1">Booking: ${Number(c.bookingInfo.jars)} jars on ${escapeHtml(c.bookingInfo.date)} at ${escapeHtml(c.bookingInfo.time)}</div>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-6 mt-4">
+        <div class="flex items-start gap-3 mb-4">
+          <div class="w-10 h-10 rounded-full bg-pink-50 flex items-center justify-center text-pink-500 shrink-0">↗</div>
+          <div class="font-medium">Need extra jars?</div>
+        </div>
+        <div class="flex gap-3">
+          <select id="extraJars" class="input flex-1">
+            <option value="1">1 jar</option>
+            <option value="2">2 jars</option>
+            <option value="3">3 jars</option>
+          </select>
+          <button onclick="requestExtra()" id="requestBtn" class="bg-slate-900 hover:bg-slate-800 text-white px-6 rounded-xl">Request</button>
+        </div>
+      </div>
+
+      <div class="card p-6 mt-4">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">₹</div>
+          <div>
+            <div class="text-sm text-slate-500">Your bill</div>
+            <div class="font-semibold ${pending > 0 ? 'text-amber-600' : 'text-emerald-600'}">${pending > 0 ? '₹' + pending + ' pending' : 'Settled'}</div>
+            <div class="text-xs text-slate-400">${jars} jars · ₹${total} total · ₹${paid} paid</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-6 mt-4">
+        <div class="text-xs text-slate-400 tracking-wider">DELIVERY HISTORY</div>
+        <div class="font-semibold mb-1">Your record</div>
+        <div class="text-xs text-slate-400 mb-4">Private to you · Auto-updates live</div>
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <button onclick="changeCalendarMonth(-1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">‹</button>
+            <div class="bg-slate-50 rounded-lg px-3 py-1 text-sm font-medium">${escapeHtml(monthLabel)}</div>
+            <button onclick="changeCalendarMonth(1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">›</button>
+          </div>
+          <div class="text-sm text-slate-500">${monthJars} jars · ₹${monthTotal}</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-slate-400 mb-1 font-medium">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-xs mb-2">
+          ${calendarCells}
+        </div>
+        <div class="text-xs text-slate-500 mt-3">Delivered on<br><span class="text-slate-400">${monthDeliveries.length ? monthDeliveries.map(d => `${escapeHtml(d.date)} (${d.jars})`).join(', ') : `No deliveries in ${escapeHtml(monthLabel)}.`}</span></div>
+      </div>
+    </main>
+  </div>`;
+}
+
+function customerSignOut() {
+  state.currentCustomerId = null;
+  sessionStorage.removeItem('manoran_cust_id');
+  setView('landing');
+  render();
+}
+
+async function requestExtra() {
+  const c = getCurrentCustomer();
+  if (!c) return;
+  const jars = parseInt(document.getElementById('extraJars')?.value || '1', 10) || 1;
+  const btn = document.getElementById('requestBtn');
+  if (btn) { btn.textContent = 'Sending...'; btn.disabled = true; }
+
+  const nextReq = Number(c.pendingRequest || 0) + jars;
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/customers/${c.id}`).update({
+        pendingRequest: nextReq,
+        skippedDate: null
+      });
+    } catch (err) {
+      showToast('Failed to send request: ' + err.message, true);
+      if (btn) { btn.textContent = 'Request'; btn.disabled = false; }
+      return;
     }
+  } else {
+    c.pendingRequest = nextReq;
+    c.skippedDate = null;
+    saveLocalData();
+    render();
+  }
+  showToast(`Requested ${jars} extra jar(s)`);
+}
 
-    $('bookingForm').onsubmit = async (e) => {
-      e.preventDefault();
-      $('bookingMsg').innerHTML = 'Saving booking...';
-      try {
-        await addDoc(bookingsRef, {
-          phone: current.phone,
-          type: $('eventType').value,
-          date: $('eventDate').value,
-          qty: Number($('jarQty').value),
-          address: $('eventAddress').value,
-          note: $('eventNote').value,
-          status: 'Pending'
-        });
-        $('bookingMsg').innerHTML = '<div class="success">Booking request saved to Firebase!</div>';
-        e.target.reset();
-      } catch (err) {
-        $('bookingMsg').innerHTML = `<div class="error">Booking failed: ${err.message}</div>`;
-      }
-    };
+function ownerLoginView() {
+  return `
+  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md text-center">
+      <div class="text-xs tracking-widest text-blue-600 font-medium mb-4">OWNER ACCESS</div>
+      <h1 class="text-4xl font-bold text-slate-900 mb-3">Keep every delivery<br>moving.</h1>
+      <p class="text-slate-500 mb-8">Manage your ${escapeHtml(BRAND_NAME)} customers and<br>daily jar rhythm from one calm workspace.</p>
+      <div class="card p-6 text-left">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-semibold">Admin Sign In</h3>
+          ${syncBadgeHtml()}
+        </div>
+        <label class="text-sm text-slate-600">Password</label>
+        <input id="adminPassword" type="password" class="input mt-1 mb-4" placeholder="Enter admin password" onkeydown="if(event.key==='Enter') adminLogin()">
+        <button onclick="adminLogin()" class="btn-primary w-full py-3">Continue →</button>
+      </div>
+      <div class="text-center mt-6">
+        <button onclick="navigate('landing')" class="text-sm text-slate-500">← Back to home</button>
+      </div>
+    </div>
+  </div>`;
+}
 
-    $('logoutBtn').onclick = () => {
-      current = null;
-      $('customerView').classList.add('hidden');
-      $('authView').classList.remove('hidden');
-      $('loginForm').reset();
-    };
+function adminLogin() {
+  const pw = document.getElementById('adminPassword')?.value || '';
+  if (pw === ADMIN_PASSWORD) {
+    state.ownerLoggedIn = true;
+    sessionStorage.setItem('manoran_owner', '1');
+    setView('ownerDash');
+    render();
+  } else {
+    showToast('Incorrect password', true);
+  }
+}
 
-    $('eventDate').min = new Date().toISOString().slice(0, 10);
-  </script>
+function ownerSignOut() {
+  state.ownerLoggedIn = false;
+  sessionStorage.removeItem('manoran_owner');
+  setView('landing');
+  render();
+}
+
+function ownerDashView() {
+  const today = getTodayStr();
+  const requests = state.customers.filter(c => Number(c.pendingRequest || 0) > 0).length;
+  const openBookings = state.bookings.filter(b => b.status === 'pending' || !b.status).length;
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
+      <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
+          <span class="font-semibold">${escapeHtml(BRAND_NAME)}</span>
+          ${syncBadgeHtml()}
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="openCloudModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-full font-medium">Firebase Setup</button>
+          <button onclick="ownerSignOut()" class="text-sm text-slate-500 hover:text-slate-800">Sign out</button>
+        </div>
+      </div>
+    </header>
+    <main class="max-w-4xl mx-auto px-4 py-8">
+      <div class="text-xs tracking-widest text-slate-400 mb-1">OWNER WORKSPACE</div>
+      <h1 class="text-4xl font-bold text-slate-900">Good day,<br>Owner.</h1>
+      <p class="text-slate-500 mt-1 mb-4">A clear view of today’s water rhythm. Changes push live to all phones.</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge bg-slate-900 text-white text-xs">Owner admin</span>
+        ${state.lastSyncedAt ? `<span class="text-xs text-slate-400">Last synced: ${escapeHtml(state.lastSyncedAt)}</span>` : ''}
+      </div>
+
+      ${state.syncStatus === 'local' ? `
+      <div class="mt-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-sm text-amber-900">
+          <strong>Local Mode active:</strong> Connect Firebase in <strong>Firebase Setup</strong> (or paste your config in <code>config.js</code>) so all customer &amp; staff phones sync in real time.
+        </div>
+        <button onclick="openCloudModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium px-4 py-2 rounded-full shrink-0">Connect Firebase</button>
+      </div>` : ''}
+
+      ${state.syncStatus === 'error' ? `
+      <div class="mt-6 bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-sm text-rose-900">
+          <strong>Firebase Error:</strong> ${escapeHtml(state.lastError || 'Check databaseURL and Realtime Database rules.')}
+        </div>
+        <button onclick="openCloudModal()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium px-4 py-2 rounded-full shrink-0">Check Config</button>
+      </div>` : ''}
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+        <div class="card p-6">
+          <div class="text-xs text-slate-400 tracking-wider">ACTIVE CUSTOMERS</div>
+          <div class="text-4xl font-bold text-blue-600 mt-1">${state.customers.length}</div>
+          <div class="text-xs text-slate-400 mt-1">private records</div>
+        </div>
+        <div class="card p-6">
+          <div class="text-xs text-slate-400 tracking-wider">OPEN REQUESTS</div>
+          <div class="text-4xl font-bold text-blue-600 mt-1">${requests}</div>
+          <div class="text-xs text-slate-400 mt-1">ready for your desk</div>
+        </div>
+        <div class="card p-6">
+          <div class="text-xs text-slate-400 tracking-wider">BOOKINGS</div>
+          <div class="text-4xl font-bold text-blue-600 mt-1">${openBookings}</div>
+          <div class="text-xs text-slate-400 mt-1">new orders</div>
+        </div>
+        <div class="card p-6">
+          <div class="text-xs text-slate-400 tracking-wider">TODAY</div>
+          <div class="text-2xl font-bold text-blue-600 mt-1">${escapeHtml(today)}</div>
+          <div class="text-xs text-slate-400 mt-1">delivery date</div>
+        </div>
+      </div>
+
+      <div class="mt-8 flex flex-wrap gap-3">
+        <button onclick="navigate('deliveries')" class="btn-primary px-6 py-3">Today’s deliveries</button>
+        <button onclick="navigate('records')" class="bg-white border border-slate-200 hover:bg-slate-50 px-6 py-3 rounded-full">Records &amp; payments</button>
+        <button onclick="navigate('bookings')" class="bg-white border border-slate-200 hover:bg-slate-50 px-6 py-3 rounded-full">Booking Requests${openBookings ? ` (${openBookings})` : ''}</button>
+        <button onclick="navigate('addCustomer')" class="bg-white border border-slate-200 hover:bg-slate-50 px-6 py-3 rounded-full">+ Add customer</button>
+      </div>
+    </main>
+  </div>`;
+}
+
+function addCustomerView() {
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+        <button onclick="navigate('ownerDash')" class="text-sm text-slate-500">← Back</button>
+        <span class="font-semibold">Add customer</span>
+        <div>${syncBadgeHtml()}</div>
+      </div>
+    </header>
+    <main class="max-w-md mx-auto px-4 py-8">
+      <div class="card p-6">
+        <div class="text-xs text-slate-400 mb-1">NEW RECORD</div>
+        <h2 class="text-xl font-semibold mb-6">Add customer</h2>
+        <label class="text-sm text-slate-600">Name</label>
+        <input id="newName" class="input mb-4" placeholder="Customer name">
+        <label class="text-sm text-slate-600">PIN</label>
+        <input id="newPin" class="input mb-4" inputmode="numeric" placeholder="4 digits" maxlength="4">
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="text-sm text-slate-600">Jar price</label>
+            <input id="newPrice" type="number" class="input" value="20">
+          </div>
+          <div>
+            <label class="text-sm text-slate-600">Mode</label>
+            <select id="newMode" class="input" onchange="toggleJarsSelect()">
+              <option value="Daily">Daily</option>
+              <option value="On request">On request</option>
+              <option value="Alternate">Alternate</option>
+            </select>
+          </div>
+        </div>
+        <div id="jarsSelectWrap">
+          <label class="text-sm text-slate-600">Jars per delivery</label>
+          <select id="newJars" class="input mb-6">
+            <option value="1">1 jar every delivery</option>
+            <option value="2">2 jars every delivery</option>
+            <option value="3">3 jars every delivery</option>
+          </select>
+        </div>
+        <button onclick="addCustomer()" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl">Add customer</button>
+      </div>
+    </main>
+  </div>`;
+}
+
+function toggleJarsSelect() {
+  const mode = document.getElementById('newMode')?.value || document.getElementById('editMode')?.value;
+  const wrap = document.getElementById('jarsSelectWrap') || document.getElementById('editJarsWrap');
+  if (wrap) wrap.style.display = (mode === 'Daily' || mode === 'Alternate') ? 'block' : 'none';
+}
+
+async function addCustomer() {
+  const name = (document.getElementById('newName')?.value || '').trim();
+  const pin = (document.getElementById('newPin')?.value || '').trim();
+  const jarPrice = parseInt(document.getElementById('newPrice')?.value || '20', 10) || 20;
+  const mode = document.getElementById('newMode')?.value || 'Daily';
+  const jarsPerDay = (mode === 'Daily' || mode === 'Alternate') ? (parseInt(document.getElementById('newJars')?.value || '1', 10) || 1) : 1;
+
+  if (!name || !/^\d{4}$/.test(pin)) {
+    showToast('Enter name and 4-digit numeric PIN', true);
+    return;
+  }
+
+  const newCustomer = {
+    id: Date.now(),
+    name,
+    pin,
+    jarPrice,
+    mode,
+    jarsPerDay,
+    deliveries: {},
+    payments: {},
+    pendingRequest: 0,
+    skippedDate: null
+  };
+
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/customers/${newCustomer.id}`).set(newCustomer);
+    } catch (err) {
+      showToast('Failed to add customer: ' + err.message, true);
+      return;
+    }
+  } else {
+    state.customers.push({ ...newCustomer, deliveries: [], payments: [] });
+    saveLocalData();
+  }
+  showToast('Customer added!');
+  setView('records');
+  render();
+}
+
+function recordsView() {
+  const t = getTotals();
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+        <button onclick="navigate('ownerDash')" class="text-sm text-slate-500">← Back</button>
+        <span class="font-semibold">Records &amp; payments</span>
+        <div>${syncBadgeHtml()}</div>
+      </div>
+    </header>
+    <main class="max-w-2xl mx-auto px-4 py-6">
+      <input id="searchCust" value="${escapeHtml(state.searchQuery)}" oninput="filterCustomers()" class="input mb-4" placeholder="Search customer">
+      <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="card p-4 text-center">
+          <div class="text-xs text-slate-400">TOTAL BILLED</div>
+          <div class="text-xl font-bold text-blue-600">₹${t.billed}</div>
+        </div>
+        <div class="card p-4 text-center">
+          <div class="text-xs text-slate-400">COLLECTED</div>
+          <div class="text-xl font-bold text-blue-600">₹${t.collected}</div>
+        </div>
+        <div class="card p-4 text-center">
+          <div class="text-xs text-slate-400">PENDING</div>
+          <div class="text-xl font-bold text-blue-600">₹${t.pending}</div>
+        </div>
+      </div>
+      <div id="customerList">
+        ${state.customers.map(c => customerCard(c)).join('')}
+      </div>
+    </main>
+  </div>`;
+}
+
+function customerCard(c) {
+  const jars = (c.deliveries || []).reduce((s, d) => s + Number(d.jars || 0), 0);
+  const total = jars * Number(c.jarPrice || 0);
+  const paid = (c.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const pending = total - paid;
+  const visible = !state.searchQuery || c.name.toLowerCase().includes(state.searchQuery.toLowerCase());
+  return `
+  <div class="card p-4 mb-3" data-name="${escapeHtml(c.name.toLowerCase())}" style="${visible ? '' : 'display:none'}">
+    <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center font-semibold text-blue-600">${escapeHtml((c.name[0] || '?').toUpperCase())}</div>
+        <div>
+          <div class="font-medium">${escapeHtml(c.name)}</div>
+          <div class="text-xs text-slate-400">${escapeHtml(c.mode)} · ₹${Number(c.jarPrice)}/jar ${c.jarsPerDay > 1 ? '· ' + Number(c.jarsPerDay) + ' jars' : ''}</div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="openEdit(${c.id})" class="text-xs bg-blue-50 text-blue-600 px-3 py-1 rounded-lg">Edit</button>
+        <button onclick="deleteCustomer(${c.id})" class="text-xs bg-rose-50 text-rose-600 px-3 py-1 rounded-lg">Delete</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-4 text-sm mb-3 items-center">
+      <div><div class="text-xs text-slate-400">JARS</div><div class="font-semibold">${jars}</div></div>
+      <div><div class="text-xs text-slate-400">TOTAL</div><div class="font-semibold">₹${total}</div></div>
+      <div><div class="text-xs text-slate-400">PAID</div><div class="font-semibold">₹${paid}</div></div>
+      <div class="text-right">
+        <div class="text-xs text-slate-400">ADD PAYMENT ₹</div>
+        <input id="pay-${c.id}" type="number" min="0" class="input w-20 text-sm py-1 px-2 inline-block" value="0">
+      </div>
+    </div>
+    <div class="flex items-center justify-between">
+      <div class="${pending > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'} badge">${pending > 0 ? '₹' + pending + ' pending' : 'Settled'}</div>
+      <button onclick="addPayment(${c.id})" class="bg-slate-100 hover:bg-slate-200 px-4 py-1.5 rounded-lg text-sm">Add</button>
+    </div>
+  </div>`;
+}
+
+function filterCustomers() {
+  state.searchQuery = document.getElementById('searchCust')?.value || '';
+  const q = state.searchQuery.toLowerCase();
+  document.querySelectorAll('[data-name]').forEach(el => {
+    el.style.display = el.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+
+async function addPayment(id) {
+  const amount = parseInt(document.getElementById('pay-' + id)?.value || '0', 10) || 0;
+  if (amount <= 0) {
+    showToast('Enter a payment amount > 0', true);
+    return;
+  }
+  const today = getTodayStr();
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/customers/${id}/payments`).push({ date: today, amount });
+    } catch (err) {
+      showToast('Failed to add payment: ' + err.message, true);
+      return;
+    }
+  } else {
+    const c = state.customers.find(x => Number(x.id) === Number(id));
+    if (!c) return;
+    if (!c.payments) c.payments = [];
+    c.payments.push({ date: today, amount });
+    saveLocalData();
+    render();
+  }
+  showToast(`Recorded ₹${amount} payment`);
+}
+
+function openEdit(id) {
+  state.editingCustomerId = id;
+  setView('editCustomer');
+  render();
+}
+
+async function deleteCustomer(id) {
+  if (!confirm('Delete this customer? This cannot be undone.')) return;
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/customers/${id}`).remove();
+    } catch (err) {
+      showToast('Failed to delete: ' + err.message, true);
+      return;
+    }
+  } else {
+    state.customers = state.customers.filter(c => Number(c.id) !== Number(id));
+    saveLocalData();
+    render();
+  }
+  showToast('Customer deleted');
+}
+
+function editCustomerView() {
+  const c = getEditingCustomer();
+  if (!c) { setView('records'); return recordsView(); }
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+        <button onclick="navigate('records')" class="text-sm text-slate-500">← Back</button>
+        <span class="font-semibold">Edit customer</span>
+        <div>${syncBadgeHtml()}</div>
+      </div>
+    </header>
+    <main class="max-w-md mx-auto px-4 py-8">
+      <div class="card p-6">
+        <h2 class="text-xl font-semibold mb-6">Edit ${escapeHtml(c.name)}</h2>
+        <label class="text-sm text-slate-600">Name</label>
+        <input id="editName" class="input mb-4" value="${escapeHtml(c.name)}">
+        <label class="text-sm text-slate-600">PIN</label>
+        <input id="editPin" class="input mb-4" inputmode="numeric" value="${escapeHtml(c.pin)}" maxlength="4">
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="text-sm text-slate-600">Jar price</label>
+            <input id="editPrice" type="number" class="input" value="${Number(c.jarPrice)}">
+          </div>
+          <div>
+            <label class="text-sm text-slate-600">Mode</label>
+            <select id="editMode" class="input" onchange="toggleJarsSelect()">
+              <option value="Daily" ${c.mode === 'Daily' ? 'selected' : ''}>Daily</option>
+              <option value="On request" ${c.mode === 'On request' ? 'selected' : ''}>On request</option>
+              <option value="Alternate" ${c.mode === 'Alternate' ? 'selected' : ''}>Alternate</option>
+            </select>
+          </div>
+        </div>
+        <div id="editJarsWrap" style="display:${(c.mode === 'Daily' || c.mode === 'Alternate') ? 'block' : 'none'}">
+          <label class="text-sm text-slate-600">Jars per delivery</label>
+          <select id="editJars" class="input mb-6">
+            <option value="1" ${Number(c.jarsPerDay) === 1 ? 'selected' : ''}>1 jar every delivery</option>
+            <option value="2" ${Number(c.jarsPerDay) === 2 ? 'selected' : ''}>2 jars every delivery</option>
+            <option value="3" ${Number(c.jarsPerDay) === 3 ? 'selected' : ''}>3 jars every delivery</option>
+          </select>
+        </div>
+        <button onclick="saveEdit()" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl">Save changes</button>
+      </div>
+    </main>
+  </div>`;
+}
+
+async function saveEdit() {
+  const c = getEditingCustomer();
+  if (!c) return;
+  const name = (document.getElementById('editName')?.value || '').trim();
+  const pin = (document.getElementById('editPin')?.value || '').trim();
+  const jarPrice = parseInt(document.getElementById('editPrice')?.value || '20', 10) || 20;
+  const mode = document.getElementById('editMode')?.value || 'Daily';
+  const jarsPerDay = (mode === 'Daily' || mode === 'Alternate') ? (parseInt(document.getElementById('editJars')?.value || '1', 10) || 1) : 1;
+
+  if (!name || !/^\d{4}$/.test(pin)) {
+    showToast('Enter valid name and 4-digit PIN', true);
+    return;
+  }
+
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/customers/${c.id}`).update({ name, pin, jarPrice, mode, jarsPerDay });
+    } catch (err) {
+      showToast('Failed to save changes: ' + err.message, true);
+      return;
+    }
+  } else {
+    c.name = name;
+    c.pin = pin;
+    c.jarPrice = jarPrice;
+    c.mode = mode;
+    c.jarsPerDay = jarsPerDay;
+    saveLocalData();
+  }
+
+  state.editingCustomerId = null;
+  setView('records');
+  render();
+  showToast('Customer updated');
+}
+
+function deliveriesView() {
+  const today = getTodayStr();
+  const due = state.customers.filter(c => isCustomerDueToday(c, today));
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+        <button onclick="navigate('ownerDash')" class="text-sm text-slate-500">← Back</button>
+        <span class="font-semibold">Today’s deliveries</span>
+        <div>${syncBadgeHtml()}</div>
+      </div>
+    </header>
+    <main class="max-w-2xl mx-auto px-4 py-6">
+      <div class="card p-6 text-center mb-6">
+        <div class="text-xs text-slate-400 tracking-wider">CUSTOMER RECORDS · ${escapeHtml(today)}</div>
+        <h2 class="text-xl font-semibold">Today’s deliveries</h2>
+        <p class="text-sm text-slate-500">Mark a jar delivered to update all devices live.</p>
+        ${due.length === 0 ? `
+          <div class="mt-8">
+            <div class="w-16 h-16 mx-auto bg-blue-50 rounded-full flex items-center justify-center text-2xl text-blue-500 mb-3">✓</div>
+            <div class="font-semibold">All done for today</div>
+            <div class="text-sm text-slate-400">Every delivery due today is marked delivered.</div>
+          </div>
+        ` : ''}
+      </div>
+      ${due.map(c => {
+        const req = Number(c.pendingRequest || 0);
+        const defaultJars = req > 0 ? req : (c.jarsPerDay || 1);
+        return `
+        <div class="card p-4 mb-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center font-semibold text-blue-600">${escapeHtml((c.name[0] || '?').toUpperCase())}</div>
+              <div>
+                <div class="font-medium">${escapeHtml(c.name)}</div>
+                <div class="text-xs text-slate-400">${escapeHtml(c.mode)} · ₹${Number(c.jarPrice)}/jar</div>
+                ${req ? `<div class="text-xs text-amber-600">${req} jars requested</div>` : ''}
+                ${c.bookingInfo ? `<div class="text-xs text-blue-600">Booking: ${escapeHtml(c.bookingInfo.date)} ${escapeHtml(c.bookingInfo.time)}</div>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="adjustJars(${c.id}, -1)" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200">−</button>
+              <span id="jars-${c.id}" class="font-semibold w-5 text-center">${defaultJars}</span>
+              <button onclick="adjustJars(${c.id}, 1)" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200">+</button>
+            </div>
+          </div>
+          <div class="mt-3 flex gap-2">
+            <button onclick="markDelivered(${c.id})" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-sm">Delivered</button>
+            <button onclick="cancelRequest(${c.id})" title="Skip today" class="text-slate-400 hover:text-slate-700 px-3 text-xl">×</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </main>
+  </div>`;
+}
+
+function adjustJars(id, delta) {
+  const el = document.getElementById('jars-' + id);
+  if (!el) return;
+  let n = (parseInt(el.textContent, 10) || 0) + delta;
+  if (n < 1) n = 1;
+  el.textContent = String(n);
+}
+
+async function markDelivered(id) {
+  const jarsEl = document.getElementById('jars-' + id);
+  const jars = jarsEl ? (parseInt(jarsEl.textContent, 10) || 1) : 1;
+  const c = state.customers.find(x => Number(x.id) === Number(id));
+  if (!c) return;
+  const today = getTodayStr();
+  const nextReq = c.pendingRequest ? Math.max(0, Number(c.pendingRequest) - jars) : 0;
+
+  if (fbDb) {
+    try {
+      await Promise.all([
+        fbDb.ref(`${FB_ROOT}/customers/${id}/deliveries`).push({ date: today, jars }),
+        fbDb.ref(`${FB_ROOT}/customers/${id}`).update({ pendingRequest: nextReq })
+      ]);
+    } catch (err) {
+      showToast('Failed to mark delivered: ' + err.message, true);
+      return;
+    }
+  } else {
+    if (!c.deliveries) c.deliveries = [];
+    c.deliveries.push({ date: today, jars });
+    c.pendingRequest = nextReq;
+    saveLocalData();
+    render();
+  }
+  showToast(`Marked ${jars} jar(s) delivered for ${c.name}`);
+}
+
+async function cancelRequest(id) {
+  const c = state.customers.find(x => Number(x.id) === Number(id));
+  if (!c) return;
+  const today = getTodayStr();
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/customers/${id}`).update({ pendingRequest: 0, skippedDate: today });
+    } catch (err) {
+      showToast('Failed to skip: ' + err.message, true);
+      return;
+    }
+  } else {
+    c.pendingRequest = 0;
+    c.skippedDate = today;
+    saveLocalData();
+    render();
+  }
+  showToast(`Skipped ${c.name} for today`);
+}
+
+function bookOrderView() {
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+        <button onclick="navigate('landing')" class="text-sm text-slate-500">← Back</button>
+        <span class="font-semibold">Book Order</span>
+        <div>${syncBadgeHtml()}</div>
+      </div>
+    </header>
+    <main class="max-w-md mx-auto px-4 py-8">
+      <div class="card p-6">
+        <h2 class="text-xl font-semibold mb-1">Book Water Jars</h2>
+        <p class="text-sm text-slate-500 mb-6">Fill details to send a booking request. ₹${BOOKING_PRICE} per jar.</p>
+        
+        <label class="text-sm text-slate-600">Name</label>
+        <input id="bookName" class="input mb-3" placeholder="Your full name">
+        
+        <label class="text-sm text-slate-600">Mobile No.</label>
+        <input id="bookMobile" class="input mb-3" placeholder="10-digit mobile number" type="tel">
+        
+        <label class="text-sm text-slate-600">Address</label>
+        <textarea id="bookAddress" class="input mb-3 h-20" placeholder="Full delivery address"></textarea>
+        
+        <label class="text-sm text-slate-600">No. of Jars</label>
+        <input id="bookJars" type="number" min="1" value="1" class="input mb-3" oninput="updateBookingTotal()">
+        
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div>
+            <label class="text-sm text-slate-600">Date</label>
+            <input id="bookDate" type="date" class="input" value="${getTomorrowStr()}">
+          </div>
+          <div>
+            <label class="text-sm text-slate-600">Time</label>
+            <input id="bookTime" type="time" class="input" value="10:00">
+          </div>
+        </div>
+        
+        <div class="bg-blue-50 rounded-xl p-4 mb-4 text-center">
+          <div class="text-sm text-slate-500">Total Amount</div>
+          <div id="bookTotal" class="text-3xl font-bold text-blue-600">₹${BOOKING_PRICE}</div>
+          <div class="text-xs text-slate-400">₹${BOOKING_PRICE} × jars</div>
+        </div>
+        
+        <button onclick="submitBooking()" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl">Send Request</button>
+      </div>
+    </main>
+  </div>`;
+}
+
+function updateBookingTotal() {
+  const jars = Math.max(1, parseInt(document.getElementById('bookJars')?.value || '1', 10) || 1);
+  const totalEl = document.getElementById('bookTotal');
+  if (totalEl) totalEl.textContent = '₹' + (jars * BOOKING_PRICE);
+}
+
+async function submitBooking() {
+  const name = (document.getElementById('bookName')?.value || '').trim();
+  const mobile = (document.getElementById('bookMobile')?.value || '').trim();
+  const address = (document.getElementById('bookAddress')?.value || '').trim();
+  const jars = Math.max(1, parseInt(document.getElementById('bookJars')?.value || '1', 10) || 1);
+  const date = document.getElementById('bookDate')?.value || getTomorrowStr();
+  const time = document.getElementById('bookTime')?.value || '10:00';
+
+  if (!name || !mobile || !address) {
+    showToast('Please fill Name, Mobile and Address', true);
+    return;
+  }
+
+  const booking = {
+    id: Date.now(),
+    name,
+    mobile,
+    address,
+    jars,
+    date,
+    time,
+    total: jars * BOOKING_PRICE,
+    status: 'pending',
+    created: new Date().toISOString()
+  };
+
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/bookings/${booking.id}`).set(booking);
+    } catch (err) {
+      showToast('Booking failed: ' + err.message, true);
+      return;
+    }
+  } else {
+    state.bookings.unshift(booking);
+    saveLocalData();
+  }
+  showToast(`Booking request sent! Total: ₹${booking.total}`);
+  setView('landing');
+  render();
+}
+
+function bookingsView() {
+  const pending = state.bookings.filter(b => b.status === 'pending' || !b.status);
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 z-10 border-b">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+        <button onclick="navigate('ownerDash')" class="text-sm text-slate-500">← Back</button>
+        <span class="font-semibold">Booking Requests</span>
+        <div>${syncBadgeHtml()}</div>
+      </div>
+    </header>
+    <main class="max-w-2xl mx-auto px-4 py-6">
+      ${pending.length === 0 ? '<div class="card p-8 text-center text-slate-400">No pending booking requests</div>' : ''}
+      ${pending.map(b => `
+        <div class="card p-4 mb-3">
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <div class="font-semibold">${escapeHtml(b.name)}</div>
+              <div class="text-sm text-slate-500">${escapeHtml(b.mobile)}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-blue-600">₹${Number(b.total)}</div>
+              <div class="text-xs text-slate-400">${Number(b.jars)} jars</div>
+            </div>
+          </div>
+          <div class="text-sm text-slate-600 mb-1">${escapeHtml(b.address)}</div>
+          <div class="text-xs text-slate-400 mb-3">${escapeHtml(b.date)} at ${escapeHtml(b.time)}</div>
+          <div class="flex gap-2">
+            <button onclick="acceptBooking(${b.id})" class="text-xs bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-lg font-medium">Accept</button>
+            <button onclick="rejectBooking(${b.id})" class="text-xs bg-rose-50 text-rose-700 px-4 py-1.5 rounded-lg">Reject</button>
+          </div>
+        </div>
+      `).join('')}
+    </main>
+  </div>`;
+}
+
+async function acceptBooking(id) {
+  const b = state.bookings.find(x => Number(x.id) === Number(id));
+  if (!b) return;
+  const pin = prompt('Set 4-digit PIN for this customer:', '1234');
+  if (!pin || !/^\d{4}$/.test(pin)) {
+    showToast('Please enter a valid 4-digit PIN', true);
+    return;
+  }
+
+  const bookingInfo = {
+    date: b.date,
+    time: b.time,
+    jars: b.jars,
+    total: b.total
+  };
+
+  const newCustId = Date.now();
+  const newCust = {
+    id: newCustId,
+    name: b.name,
+    pin,
+    jarPrice: BOOKING_PRICE,
+    mode: 'On request',
+    jarsPerDay: 1,
+    deliveries: {},
+    payments: {},
+    pendingRequest: b.jars,
+    skippedDate: null,
+    mobile: b.mobile,
+    address: b.address,
+    bookingInfo
+  };
+
+  if (fbDb) {
+    try {
+      await Promise.all([
+        fbDb.ref(`${FB_ROOT}/customers/${newCustId}`).set(newCust),
+        fbDb.ref(`${FB_ROOT}/bookings/${b.id}`).update({ status: 'accepted', customerId: newCustId })
+      ]);
+    } catch (err) {
+      showToast('Failed to accept booking: ' + err.message, true);
+      return;
+    }
+  } else {
+    state.customers.push({ ...newCust, deliveries: [], payments: [] });
+    b.status = 'accepted';
+    b.customerId = newCustId;
+    saveLocalData();
+    render();
+  }
+  showToast(`Accepted! Customer added with PIN ${pin}`);
+}
+
+async function rejectBooking(id) {
+  if (!confirm('Reject this booking request?')) return;
+  if (fbDb) {
+    try {
+      await fbDb.ref(`${FB_ROOT}/bookings/${id}`).update({ status: 'rejected' });
+    } catch (err) {
+      showToast('Failed to reject booking: ' + err.message, true);
+      return;
+    }
+  } else {
+    const b = state.bookings.find(x => Number(x.id) === Number(id));
+    if (b) b.status = 'rejected';
+    saveLocalData();
+    render();
+  }
+  showToast('Booking rejected');
+}
+
+function openCloudModal() {
+  state.showCloudModal = true;
+  render();
+}
+
+function closeCloudModal() {
+  state.showCloudModal = false;
+  render();
+}
+
+function applyFirebaseSnippet() {
+  const txt = document.getElementById('fbSnippet')?.value || '';
+  const parsed = parseFirebaseSnippet(txt);
+  if (parsed.apiKey) document.getElementById('fbApiKey').value = parsed.apiKey;
+  if (parsed.databaseURL) document.getElementById('fbDbUrl').value = parsed.databaseURL;
+  if (parsed.projectId) document.getElementById('fbProjectId').value = parsed.projectId;
+  if (parsed.authDomain) document.getElementById('fbAuthDomain').value = parsed.authDomain;
+  if (parsed.appId) document.getElementById('fbAppId').value = parsed.appId;
+  if (!parsed.databaseURL && parsed.projectId) {
+    document.getElementById('fbDbUrl').value = `https://${parsed.projectId}-default-rtdb.firebaseio.com`;
+  }
+}
+
+function cloudSetupModal() {
+  const { config } = getFirebaseCredentials();
+  return `
+  <div class="modal" onclick="if(event.target===this) closeCloudModal()">
+    <div class="modal-content p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-semibold">Firebase Realtime Database Setup</h3>
+        <button onclick="closeCloudModal()" class="text-slate-400 hover:text-slate-700 text-xl">×</button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">
+        Paste your <code>firebaseConfig</code> snippet from Firebase Console (or fill fields below). For your published website, also paste these values into <code>config.js</code> so every phone connects automatically.
+      </p>
+      <label class="text-xs font-medium text-slate-600 block mb-1">Quick Paste (firebaseConfig snippet)</label>
+      <textarea id="fbSnippet" oninput="applyFirebaseSnippet()" class="input mb-3 text-xs h-20" placeholder='const firebaseConfig = { apiKey: "...", databaseURL: "https://...", projectId: "...", ... };'></textarea>
+
+      <label class="text-xs text-slate-600 block mb-1">Database URL (required)</label>
+      <input id="fbDbUrl" class="input mb-2 text-sm" placeholder="https://your-project-default-rtdb.firebaseio.com" value="${escapeHtml(config.databaseURL)}">
+      <label class="text-xs text-slate-600 block mb-1">API Key (required)</label>
+      <input id="fbApiKey" class="input mb-2 text-sm" placeholder="AIzaSy..." value="${escapeHtml(config.apiKey)}">
+      <div class="grid grid-cols-2 gap-2 mb-4">
+        <div>
+          <label class="text-xs text-slate-600 block mb-1">Project ID</label>
+          <input id="fbProjectId" class="input text-xs" placeholder="my-ro-water" value="${escapeHtml(config.projectId)}">
+        </div>
+        <div>
+          <label class="text-xs text-slate-600 block mb-1">Auth Domain</label>
+          <input id="fbAuthDomain" class="input text-xs" placeholder="my-ro-water.firebaseapp.com" value="${escapeHtml(config.authDomain)}">
+        </div>
+      </div>
+      <input id="fbAppId" type="hidden" value="${escapeHtml(config.appId)}">
+      <div class="flex gap-2">
+        <button onclick="saveCloudConfig()" class="flex-1 btn-primary py-2.5 text-sm">Save &amp; Connect</button>
+        <button onclick="clearCloudConfig()" class="px-4 py-2.5 rounded-full border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">Use Local</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function saveCloudConfig() {
+  const apiKey = (document.getElementById('fbApiKey')?.value || '').trim();
+  const databaseURL = (document.getElementById('fbDbUrl')?.value || '').trim().replace(/\/+$/, '');
+  const projectId = (document.getElementById('fbProjectId')?.value || '').trim();
+  const authDomain = (document.getElementById('fbAuthDomain')?.value || '').trim();
+  const appId = (document.getElementById('fbAppId')?.value || '').trim();
+
+  if (!apiKey || !databaseURL) {
+    showToast('Please enter both API Key and Database URL', true);
+    return;
+  }
+  localStorage.setItem('manoran_firebase_cfg', JSON.stringify({
+    apiKey, databaseURL, projectId, authDomain, appId
+  }));
+  state.showCloudModal = false;
+  await initDataLayer();
+  showToast('Connecting to Firebase...');
+}
+
+async function clearCloudConfig() {
+  localStorage.removeItem('manoran_firebase_cfg');
+  state.showCloudModal = false;
+  await initDataLayer();
+  showToast('Switched to Local Mode');
+}
+
+function attachEvents() {
+  setTimeout(() => {
+    if (document.getElementById('newMode')) toggleJarsSelect();
+    if (document.getElementById('editMode')) toggleJarsSelect();
+    if (document.getElementById('bookJars')) updateBookingTotal();
+  }, 30);
+}
+
+initDataLayer();
+
+</script>
 </body>
 </html>
