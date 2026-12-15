@@ -542,7 +542,7 @@ function toggleJarsSelect() {
   if (wrap) wrap.style.display = (mode === 'Daily' || mode === 'Alternate') ? 'block' : 'none';
 }
 
-function addCustomer() {
+async function addCustomer() {
   const name = document.getElementById('newName').value.trim();
   const pin = document.getElementById('newPin').value;
   const price = parseInt(document.getElementById('newPrice').value) || 20;
@@ -560,8 +560,9 @@ function addCustomer() {
     payments: [],
     pendingRequest: 0
   });
-  save();
-  alert('Customer saved to Firebase.');
+  const saved = await save();
+  if (!saved) return;
+  alert('Customer saved to Firebase successfully.');
   state.currentView = 'records';
   render();
 }
@@ -643,13 +644,14 @@ function filterCustomers() {
   });
 }
 
-function addPayment(id) {
+async function addPayment(id) {
   const amount = parseInt(document.getElementById('pay-'+id).value) || 0;
   if (amount <= 0) return;
   const c = state.customers.find(x => x.id === id);
   if (!c.payments) c.payments = [];
   c.payments.push({ date: new Date().toISOString().slice(0,10), amount });
-  save();
+  const saved = await save();
+  if (!saved) return;
   render();
 }
 
@@ -659,10 +661,11 @@ function openEdit(id) {
   render();
 }
 
-function deleteCustomer(id) {
+async function deleteCustomer(id) {
   if (!confirm('Delete this customer? This cannot be undone.')) return;
   state.customers = state.customers.filter(c => c.id !== id);
-  save();
+  const saved = await save();
+  if (!saved) return;
   render();
 }
 
@@ -713,7 +716,7 @@ function editCustomerView() {
   </div>`;
 }
 
-function saveEdit() {
+async function saveEdit() {
   const c = state.editingCustomer;
   if (!c) return;
   c.name = document.getElementById('editName').value.trim();
@@ -723,7 +726,8 @@ function saveEdit() {
   if (c.mode === 'Daily' || c.mode === 'Alternate') {
     c.jarsPerDay = parseInt(document.getElementById('editJars')?.value) || 1;
   }
-  save();
+  const saved = await save();
+  if (!saved) return;
   state.editingCustomer = null;
   state.currentView = 'records';
   render();
@@ -797,7 +801,7 @@ function adjustJars(id, delta) {
   el.textContent = n;
 }
 
-function markDelivered(id) {
+async function markDelivered(id) {
   const jarsEl = document.getElementById('jars-'+id);
   const jars = jarsEl ? (parseInt(jarsEl.textContent) || 1) : 1;
   const c = state.customers.find(x => x.id === id);
@@ -805,16 +809,18 @@ function markDelivered(id) {
   if (!c.deliveries) c.deliveries = [];
   c.deliveries.push({ date: new Date().toISOString().slice(0,10), jars });
   if (c.pendingRequest) c.pendingRequest = Math.max(0, (c.pendingRequest || 0) - jars);
-  save();
+  const saved = await save();
+  if (!saved) return;
   render();
 }
 
-function cancelRequest(id) {
+async function cancelRequest(id) {
   const c = state.customers.find(x => x.id === id);
   if (!c) return;
   c.pendingRequest = 0;
   c.skippedToday = true;
-  save();
+  const saved = await save();
+  if (!saved) return;
   render();
 }
 
@@ -874,7 +880,7 @@ function updateBookingTotal() {
   if (totalEl) totalEl.textContent = '₹' + (jars * BOOKING_PRICE);
 }
 
-function submitBooking() {
+async function submitBooking() {
   if (!auth.currentUser) {
     alert('Online public booking is not enabled yet. The database is protected for admin-only access. Please call 8840636312 to place an order.');
     return;
@@ -893,7 +899,8 @@ function submitBooking() {
     status: 'pending',
     created: new Date().toISOString()
   });
-  save();
+  const saved = await save();
+  if (!saved) return;
   alert('Booking request saved.');
   state.currentView = 'landing';
   render();
@@ -936,7 +943,7 @@ function bookingsView() {
   </div>`;
 }
 
-function acceptBooking(id) {
+async function acceptBooking(id) {
   const b = state.bookings.find(x => x.id === id);
   if (!b) return;
   const pin = prompt('Set 4-digit PIN for this customer:', '1234');
@@ -967,16 +974,18 @@ function acceptBooking(id) {
   state.customers.push(newCust);
   b.status = 'accepted';
   b.customerId = newCust.id;
-  save();
+  const saved = await save();
+  if (!saved) return;
   alert('Booking accepted and saved to Firebase. Share the PIN with the customer privately.');
   render();
 }
 
-function rejectBooking(id) {
+async function rejectBooking(id) {
   if (!confirm('Reject this booking request?')) return;
   const b = state.bookings.find(x => x.id === id);
   if (b) b.status = 'rejected';
-  save();
+  const saved = await save();
+  if (!saved) return;
   render();
 }
 
