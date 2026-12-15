@@ -60,9 +60,20 @@ let state = {
   bookings: JSON.parse(localStorage.getItem('manoran_bookings') || '[]')
 };
 
+// Firebase web app configuration.
+const firebaseConfig = {
+  apiKey: "AIzaSyC2faxTW4hXUjlqkAvFfph2NbyDZfOFFhU",
+  authDomain: "manoram-ro-water-6c906.firebaseapp.com",
+  databaseURL: "https://manoram-ro-water-6c906-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "manoram-ro-water-6c906",
+  storageBucket: "manoram-ro-water-6c906.firebasestorage.app",
+  messagingSenderId: "62363992921",
+  appId: "1:62363992921:web:962e3bdc5ed5bc6fc3c248"
+};
+
 // Firebase Realtime Database connection (REST + live event stream).
 // Data is stored at /manoramRO/{customers,bookings}.
-const FIREBASE_DB_URL = "https://manoram-ro-water-6c906-default-rtdb.asia-southeast1.firebasedatabase.app";
+const FIREBASE_DB_URL = firebaseConfig.databaseURL;
 const FIREBASE_DATA_URL = `${FIREBASE_DB_URL}/manoramRO.json`;
 let firebaseReady = false;
 let firebaseWriteQueue = Promise.resolve();
