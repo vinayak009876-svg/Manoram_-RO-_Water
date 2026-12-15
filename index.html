@@ -41,108 +41,137 @@
 <body class="min-h-screen">
 <div id="app"></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script>
-/*
- * Manoram RO Water — Firebase Realtime Database edition
- * Admin authentication is handled by Firebase Authentication.
- * No admin password or demo customer data is embedded in this file.
- */
-const firebaseConfig = {
-  apiKey: "AIzaSyC2faxTW4hXUjlqkAvFfph2NbyDZfOFFhU",
-  authDomain: "manoram-ro-water-6c906.firebaseapp.com",
-  databaseURL: "https://manoram-ro-water-6c906-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "manoram-ro-water-6c906",
-  storageBucket: "manoram-ro-water-6c906.firebasestorage.app",
-  messagingSenderId: "62363992921",
-  appId: "1:62363992921:web:962e3bdc5ed5bc6fc3c248"
-};
-
-if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const database = firebase.database();
+const ADMIN_PASSWORD = "Vinay$3232$";
 const BOOKING_PRICE = 25;
-
-let customersRef = null;
-let bookingsRef = null;
-let customersListener = null;
-let bookingsListener = null;
-let saving = false;
 
 let state = {
   currentView: 'landing',
   ownerLoggedIn: false,
   currentCustomer: null,
   editingCustomer: null,
-  customers: [],
-  bookings: [],
-  dataReady: false
+  customers: JSON.parse(localStorage.getItem('manoran_customers') || 'null') || [
+    { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-07', jars:1}], payments: [{date:'2026-12-07', amount:20}], pendingRequest: 0 },
+    { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [{date:'2026-12-05', jars:5}], payments: [], pendingRequest: 0 },
+    { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-06', jars:3}], payments: [], pendingRequest: 0 },
+    { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [{date:'2026-12-04', jars:5}], payments: [], pendingRequest: 0 },
+    { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0 }
+  ],
+  bookings: JSON.parse(localStorage.getItem('manoran_bookings') || '[]')
 };
 
-function dbError(error) {
-  console.error(error);
-  const message = error && error.code === 'PERMISSION_DENIED'
-    ? 'Firebase permission denied. Check the Realtime Database rules shown in the setup instructions.'
-    : (error && error.message) || 'Could not connect to Firebase.';
-  alert(message);
-}
-
-function objectValues(value) {
-  if (!value) return [];
-  return Object.keys(value).map(key => value[key]).filter(Boolean);
-}
-
-function startRealtimeSync() {
-  stopRealtimeSync();
-  if (!auth.currentUser) return;
-
-  customersRef = database.ref('manoramRO/customers');
-  bookingsRef = database.ref('manoramRO/bookings');
-
-  customersListener = customersRef.on('value', snapshot => {
-    state.customers = objectValues(snapshot.val());
-    state.dataReady = true;
-    if (state.currentView !== 'landing' && state.currentView !== 'ownerLogin' &&
-        state.currentView !== 'bookOrder' && state.currentView !== 'customerLogin') render();
-  }, dbError);
-
-  bookingsListener = bookingsRef.on('value', snapshot => {
-    state.bookings = objectValues(snapshot.val());
-    if (state.currentView === 'ownerDash' || state.currentView === 'bookings') render();
-  }, dbError);
-}
-
-function stopRealtimeSync() {
-  if (customersRef && customersListener) customersRef.off('value', customersListener);
-  if (bookingsRef && bookingsListener) bookingsRef.off('value', bookingsListener);
-  customersRef = bookingsRef = null;
-  customersListener = bookingsListener = null;
-}
+// Firebase Realtime Database connection (REST + live event stream).
+// Data is stored at /manoramRO/{customers,bookings}.
+const FIREBASE_DB_URL = "https://manoram-ro-water-6c906-default-rtdb.asia-southeast1.firebasedatabase.app";
+const FIREBASE_DATA_URL = `${FIREBASE_DB_URL}/manoramRO.json`;
+let firebaseReady = false;
+let firebaseWriteQueue = Promise.resolve();
+let firebaseStream = null;
 
 async function save() {
-  if (!auth.currentUser) {
-    alert('Please sign in as admin before changing records.');
-    return false;
-  }
-  try {
-    saving = true;
-    const customerMap = {};
-    state.customers.forEach(c => { customerMap[String(c.id)] = c; });
-    const bookingMap = {};
-    state.bookings.forEach(b => { bookingMap[String(b.id)] = b; });
-    await database.ref('manoramRO').update({
-      customers: customerMap,
-      bookings: bookingMap,
-      updatedAt: firebase.database.ServerValue.TIMESTAMP
+  // Keep local cache as a convenience; Firebase is the shared source of truth.
+  localStorage.setItem('manoran_customers', JSON.stringify(state.customers));
+  localStorage.setItem('manoran_bookings', JSON.stringify(state.bookings));
+
+  const snapshot = {
+    customers: state.customers,
+    bookings: state.bookings
+  };
+
+  // Serialize writes so rapid admin actions do not overtake each other.
+  firebaseWriteQueue = firebaseWriteQueue.then(async () => {
+    const response = await fetch(FIREBASE_DATA_URL, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(snapshot)
     });
-    return true;
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Firebase write failed (${response.status}): ${detail}`);
+    }
+    firebaseReady = true;
+  }).catch(error => {
+    console.error(error);
+    alert('Firebase sync failed. Check your Realtime Database rules and internet connection. Details: ' + error.message);
+  });
+  return firebaseWriteQueue;
+}
+
+async function loadFirebaseData() {
+  const response = await fetch(FIREBASE_DATA_URL);
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Firebase read failed (${response.status}): ${detail}`);
+  }
+  return await response.json();
+}
+
+function applyFirebaseData(data, shouldRender = true) {
+  if (!data || typeof data !== 'object') return;
+  if (Array.isArray(data.customers)) state.customers = data.customers;
+  if (Array.isArray(data.bookings)) state.bookings = data.bookings;
+  localStorage.setItem('manoran_customers', JSON.stringify(state.customers));
+  localStorage.setItem('manoran_bookings', JSON.stringify(state.bookings));
+
+  if (state.currentCustomer) {
+    state.currentCustomer = state.customers.find(c => String(c.id) === String(state.currentCustomer.id)) || null;
+    if (!state.currentCustomer && state.currentView === 'customerDash') state.currentView = 'customerLogin';
+  }
+  if (state.editingCustomer) {
+    state.editingCustomer = state.customers.find(c => String(c.id) === String(state.editingCustomer.id)) || null;
+  }
+
+  // Do not interrupt someone who is currently typing into a form.
+  const active = document.activeElement;
+  const typing = active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+  if (shouldRender && !typing) render();
+}
+
+function startFirebaseLiveSync() {
+  if (firebaseStream) firebaseStream.close();
+  firebaseStream = new EventSource(FIREBASE_DATA_URL);
+  firebaseStream.addEventListener('put', async event => {
+    try {
+      const message = JSON.parse(event.data);
+      if (message.path === '/') applyFirebaseData(message.data);
+      else {
+        // For nested changes, fetch the complete current snapshot to keep arrays consistent.
+        const latest = await loadFirebaseData();
+        applyFirebaseData(latest);
+      }
+    } catch (error) {
+      console.error('Firebase live update error:', error);
+    }
+  });
+  firebaseStream.addEventListener('patch', async () => {
+    try {
+      const latest = await loadFirebaseData();
+      applyFirebaseData(latest);
+    } catch (error) {
+      console.error('Firebase live update error:', error);
+    }
+  });
+  firebaseStream.addEventListener('error', error => {
+    console.warn('Firebase live connection interrupted; browser will retry.', error);
+  });
+}
+
+async function initializeFirebase() {
+  render();
+  try {
+    const data = await loadFirebaseData();
+    if (data === null) {
+      // First run only: copy this browser's existing records to the shared database.
+      await save();
+    } else {
+      applyFirebaseData(data, true);
+    }
+    firebaseReady = true;
+    startFirebaseLiveSync();
+    console.info('Manoram RO Water connected to Firebase Realtime Database.');
   } catch (error) {
-    dbError(error);
-    return false;
-  } finally {
-    saving = false;
+    console.error(error);
+    alert('Could not connect to Firebase Realtime Database. Check the database URL and rules. Details: ' + error.message);
   }
 }
 
@@ -158,10 +187,6 @@ function getTotals() {
 
 function render() {
   const app = document.getElementById('app');
-  const protectedViews = ['ownerDash','addCustomer','records','deliveries','bookings','editCustomer'];
-  if (protectedViews.includes(state.currentView) && !auth.currentUser) {
-    state.currentView = 'ownerLogin';
-  }
   switch(state.currentView) {
     case 'landing': app.innerHTML = landingView(); break;
     case 'customerLogin': app.innerHTML = customerLoginView(); break;
@@ -277,7 +302,7 @@ function customerLoginView() {
         <div class="inline-flex items-center gap-2 text-emerald-600 text-sm font-medium mb-2">
           <span class="w-2 h-2 bg-emerald-500 rounded-full"></span> View-only by design
         </div>
-        <p class="text-xs text-slate-400">Customer sign-in will be enabled after secure PIN authentication is configured.</p>
+        <p class="text-xs text-slate-400">Your profile is private to you.</p>
       </div>
       <div class="card p-8">
         <h2 class="text-xl font-semibold mb-6">Customer sign in</h2>
@@ -295,7 +320,16 @@ function customerLoginView() {
 }
 
 function customerLogin() {
-  alert('Customer PIN sign-in needs a secure Firebase backend function. It is intentionally disabled in this file so customer PINs and private records are not exposed publicly. Admin data synchronization is active.');
+  const name = document.getElementById('custName').value.trim().toLowerCase();
+  const pin = document.getElementById('custPin').value;
+  const cust = state.customers.find(c => c.name.toLowerCase() === name && c.pin === pin);
+  if (cust) {
+    state.currentCustomer = cust;
+    state.currentView = 'customerDash';
+    render();
+  } else {
+    alert('Invalid name or PIN');
+  }
 }
 
 function customerDashView() {
@@ -365,26 +399,37 @@ function customerDashView() {
         <div class="font-semibold mb-1">Your record</div>
         <div class="text-xs text-slate-400 mb-4">Private to you</div>
         <div class="flex items-center justify-between mb-3">
-          <div class="bg-slate-50 rounded-lg px-3 py-1 text-sm">${new Date().toLocaleString('en-IN',{month:'short',year:'numeric'})}</div>
+          <div class="bg-slate-50 rounded-lg px-3 py-1 text-sm">Dec 2026</div>
           <div class="text-sm text-slate-500">${jars} jars · ₹${total}</div>
         </div>
         <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 mb-2">
-          ${Array.from({length:new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate()},(_,i)=>String(i+1)).map(d => {
-            const dateStr = new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0')+'-'+d.padStart(2,'0');
+          ${['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','26','27','28','29','30','31'].map(d => {
+            const dateStr = '2026-12-' + d.padStart(2,'0');
             const dayDeliveries = (c.deliveries || []).filter(del => del.date === dateStr);
             const jarsOnDay = dayDeliveries.reduce((s, del) => s + del.jars, 0);
             const delivered = jarsOnDay > 0;
             return `<div class="calendar-day ${delivered ? 'delivered' : 'text-slate-300'}">${d}${delivered ? `<span class="jar-badge">${jarsOnDay}</span>` : ''}</div>`;
           }).join('')}
         </div>
-        <div class="text-xs text-slate-500 mt-2">Delivered on<br><span class="text-slate-400">${(c.deliveries || []).length ? (c.deliveries || []).map(d=>d.date).join(', ') : 'No deliveries this month.'}</span></div>
+        <div class="text-xs text-slate-500 mt-2">Delivered on<br><span class="text-slate-400">${(c.deliveries || []).length ? (c.deliveries || []).map(d=>d.date).join(', ') : 'No deliveries in Dec 2026.'}</span></div>
       </div>
     </main>
   </div>`;
 }
 
 function requestExtra() {
-  alert('Customer jar requests will be enabled after secure customer authentication is connected. Please call 8840636312 for an urgent request.');
+  const jars = parseInt(document.getElementById('extraJars').value);
+  const btn = document.getElementById('requestBtn');
+  btn.textContent = 'Sending...';
+  btn.disabled = true;
+  setTimeout(() => {
+    state.currentCustomer.pendingRequest = (state.currentCustomer.pendingRequest || 0) + jars;
+    const idx = state.customers.findIndex(c => c.id === state.currentCustomer.id);
+    state.customers[idx] = state.currentCustomer;
+    save();
+    btn.textContent = 'Requested';
+    setTimeout(() => { btn.textContent = 'Request'; btn.disabled = false; }, 1500);
+  }, 800);
 }
 
 function ownerLoginView() {
@@ -393,13 +438,11 @@ function ownerLoginView() {
     <div class="w-full max-w-md text-center">
       <div class="text-xs tracking-widest text-blue-600 font-medium mb-4">OWNER ACCESS</div>
       <h1 class="text-4xl font-bold text-slate-900 mb-3">Keep every delivery<br>moving.</h1>
-      <p class="text-slate-500 mb-8">Sign in with the admin account created in Firebase Authentication.</p>
+      <p class="text-slate-500 mb-8">Manage your Manoram RO Water customers and<br>daily jar rhythm from one calm workspace.</p>
       <div class="card p-6 text-left">
         <h3 class="font-semibold mb-4">Admin Sign In</h3>
-        <label class="text-sm text-slate-600">Admin email</label>
-        <input id="adminEmail" type="email" autocomplete="username" class="input mt-1 mb-3" placeholder="Your Firebase admin email">
         <label class="text-sm text-slate-600">Password</label>
-        <input id="adminPassword" type="password" autocomplete="current-password" class="input mt-1 mb-4" placeholder="Your Firebase password">
+        <input id="adminPassword" type="password" class="input mt-1 mb-4" placeholder="Enter admin password">
         <button onclick="adminLogin()" class="btn-primary w-full py-3">Continue →</button>
       </div>
       <div class="text-center mt-6">
@@ -409,30 +452,15 @@ function ownerLoginView() {
   </div>`;
 }
 
-async function adminLogin() {
-  const email = document.getElementById('adminEmail').value.trim();
-  const password = document.getElementById('adminPassword').value;
-  if (!email || !password) { alert('Enter your admin email and password.'); return; }
-  try {
-    await auth.signInWithEmailAndPassword(email, password);
+function adminLogin() {
+  const pw = document.getElementById('adminPassword').value;
+  if (pw === ADMIN_PASSWORD) {
     state.ownerLoggedIn = true;
     state.currentView = 'ownerDash';
-    startRealtimeSync();
     render();
-  } catch (error) {
-    alert(error.code === 'auth/invalid-credential'
-      ? 'Incorrect admin email or password.'
-      : (error.message || 'Admin sign-in failed.'));
+  } else {
+    alert('Incorrect password');
   }
-}
-
-async function adminLogout() {
-  stopRealtimeSync();
-  state.ownerLoggedIn = false;
-  state.currentCustomer = null;
-  state.currentView = 'landing';
-  try { await auth.signOut(); } catch (error) { console.error(error); }
-  render();
 }
 
 function ownerDashView() {
@@ -447,14 +475,13 @@ function ownerDashView() {
           <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
           <span class="font-semibold">Manoran RO Water</span>
         </div>
-        <button onclick="adminLogout()" class="text-sm text-slate-500">Sign out</button>
+        <button onclick="state.ownerLoggedIn=false; state.currentView='landing'; render()" class="text-sm text-slate-500">Sign out</button>
       </div>
     </header>
     <main class="max-w-4xl mx-auto px-4 py-8">
       <div class="text-xs tracking-widest text-slate-400 mb-1">OWNER WORKSPACE</div>
       <h1 class="text-4xl font-bold text-slate-900">Good morning,<br>Owner.</h1>
-      <p class="text-slate-500 mt-1 mb-2">A clear view of today’s water rhythm.</p>
-      <p class="text-xs text-emerald-700 mb-4">● Live Firebase sync active — admin changes are shared across signed-in devices.</p>
+      <p class="text-slate-500 mt-1 mb-4">A clear view of today’s water rhythm.</p>
       <span class="badge bg-slate-900 text-white text-xs">Owner admin</span>
 
       <div class="grid md:grid-cols-4 gap-4 mt-8">
@@ -475,7 +502,7 @@ function ownerDashView() {
         </div>
         <div class="card p-6">
           <div class="text-xs text-slate-400 tracking-wider">TODAY</div>
-          <div class="text-2xl font-bold text-blue-600 mt-1">${new Date().toISOString().slice(0,10)}</div>
+          <div class="text-2xl font-bold text-blue-600 mt-1">2026-12-07</div>
           <div class="text-xs text-slate-400 mt-1">delivery date</div>
         </div>
       </div>
@@ -542,7 +569,7 @@ function toggleJarsSelect() {
   if (wrap) wrap.style.display = (mode === 'Daily' || mode === 'Alternate') ? 'block' : 'none';
 }
 
-async function addCustomer() {
+function addCustomer() {
   const name = document.getElementById('newName').value.trim();
   const pin = document.getElementById('newPin').value;
   const price = parseInt(document.getElementById('newPrice').value) || 20;
@@ -560,9 +587,8 @@ async function addCustomer() {
     payments: [],
     pendingRequest: 0
   });
-  const saved = await save();
-  if (!saved) return;
-  alert('Customer saved to Firebase successfully.');
+  save();
+  alert('Customer added!');
   state.currentView = 'records';
   render();
 }
@@ -644,14 +670,13 @@ function filterCustomers() {
   });
 }
 
-async function addPayment(id) {
+function addPayment(id) {
   const amount = parseInt(document.getElementById('pay-'+id).value) || 0;
   if (amount <= 0) return;
   const c = state.customers.find(x => x.id === id);
   if (!c.payments) c.payments = [];
   c.payments.push({ date: new Date().toISOString().slice(0,10), amount });
-  const saved = await save();
-  if (!saved) return;
+  save();
   render();
 }
 
@@ -661,11 +686,10 @@ function openEdit(id) {
   render();
 }
 
-async function deleteCustomer(id) {
+function deleteCustomer(id) {
   if (!confirm('Delete this customer? This cannot be undone.')) return;
   state.customers = state.customers.filter(c => c.id !== id);
-  const saved = await save();
-  if (!saved) return;
+  save();
   render();
 }
 
@@ -716,7 +740,7 @@ function editCustomerView() {
   </div>`;
 }
 
-async function saveEdit() {
+function saveEdit() {
   const c = state.editingCustomer;
   if (!c) return;
   c.name = document.getElementById('editName').value.trim();
@@ -726,15 +750,14 @@ async function saveEdit() {
   if (c.mode === 'Daily' || c.mode === 'Alternate') {
     c.jarsPerDay = parseInt(document.getElementById('editJars')?.value) || 1;
   }
-  const saved = await save();
-  if (!saved) return;
+  save();
   state.editingCustomer = null;
   state.currentView = 'records';
   render();
 }
 
 function deliveriesView() {
-  const today = new Date().toISOString().slice(0,10);
+  const today = '2026-12-07';
   const due = state.customers.filter(c => {
     const alreadyDeliveredToday = (c.deliveries || []).some(d => d.date === today);
     if (alreadyDeliveredToday || c.skippedToday) return false;
@@ -801,26 +824,24 @@ function adjustJars(id, delta) {
   el.textContent = n;
 }
 
-async function markDelivered(id) {
+function markDelivered(id) {
   const jarsEl = document.getElementById('jars-'+id);
   const jars = jarsEl ? (parseInt(jarsEl.textContent) || 1) : 1;
   const c = state.customers.find(x => x.id === id);
   if (!c) return;
   if (!c.deliveries) c.deliveries = [];
-  c.deliveries.push({ date: new Date().toISOString().slice(0,10), jars });
+  c.deliveries.push({ date: '2026-12-07', jars });
   if (c.pendingRequest) c.pendingRequest = Math.max(0, (c.pendingRequest || 0) - jars);
-  const saved = await save();
-  if (!saved) return;
+  save();
   render();
 }
 
-async function cancelRequest(id) {
+function cancelRequest(id) {
   const c = state.customers.find(x => x.id === id);
   if (!c) return;
   c.pendingRequest = 0;
   c.skippedToday = true;
-  const saved = await save();
-  if (!saved) return;
+  save();
   render();
 }
 
@@ -854,7 +875,7 @@ function bookOrderView() {
         <div class="grid grid-cols-2 gap-3 mb-4">
           <div>
             <label class="text-sm text-slate-600">Date</label>
-            <input id="bookDate" type="date" class="input" min="${new Date().toISOString().slice(0,10)}" value="${new Date().toISOString().slice(0,10)}">
+            <input id="bookDate" type="date" class="input" value="2026-12-08">
           </div>
           <div>
             <label class="text-sm text-slate-600">Time</label>
@@ -880,11 +901,7 @@ function updateBookingTotal() {
   if (totalEl) totalEl.textContent = '₹' + (jars * BOOKING_PRICE);
 }
 
-async function submitBooking() {
-  if (!auth.currentUser) {
-    alert('Online public booking is not enabled yet. The database is protected for admin-only access. Please call 8840636312 to place an order.');
-    return;
-  }
+function submitBooking() {
   const name = document.getElementById('bookName').value.trim();
   const mobile = document.getElementById('bookMobile').value.trim();
   const address = document.getElementById('bookAddress').value.trim();
@@ -899,9 +916,8 @@ async function submitBooking() {
     status: 'pending',
     created: new Date().toISOString()
   });
-  const saved = await save();
-  if (!saved) return;
-  alert('Booking request saved.');
+  save();
+  alert('Booking request sent! Total: ₹' + total + '. Admin will review and contact you.');
   state.currentView = 'landing';
   render();
 }
@@ -943,7 +959,7 @@ function bookingsView() {
   </div>`;
 }
 
-async function acceptBooking(id) {
+function acceptBooking(id) {
   const b = state.bookings.find(x => x.id === id);
   if (!b) return;
   const pin = prompt('Set 4-digit PIN for this customer:', '1234');
@@ -974,18 +990,16 @@ async function acceptBooking(id) {
   state.customers.push(newCust);
   b.status = 'accepted';
   b.customerId = newCust.id;
-  const saved = await save();
-  if (!saved) return;
-  alert('Booking accepted and saved to Firebase. Share the PIN with the customer privately.');
+  save();
+  alert('Accepted! Customer added with PIN: ' + pin + '. It will appear on deliveries for ' + b.date);
   render();
 }
 
-async function rejectBooking(id) {
+function rejectBooking(id) {
   if (!confirm('Reject this booking request?')) return;
   const b = state.bookings.find(x => x.id === id);
   if (b) b.status = 'rejected';
-  const saved = await save();
-  if (!saved) return;
+  save();
   render();
 }
 
@@ -998,22 +1012,7 @@ function attachEvents() {
 }
 
 // Init
-render();
-auth.onAuthStateChanged(user => {
-  state.ownerLoggedIn = !!user;
-  if (user) {
-    startRealtimeSync();
-    if (state.currentView === 'landing' || state.currentView === 'ownerLogin') {
-      state.currentView = 'ownerDash';
-      render();
-    }
-  } else {
-    stopRealtimeSync();
-    state.customers = [];
-    state.bookings = [];
-    state.dataReady = false;
-  }
-});
+initializeFirebase();
 </script>
 </body>
 </html>
