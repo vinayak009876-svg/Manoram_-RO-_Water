@@ -14,28 +14,7 @@
   .input { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; width: 100%; outline: none; }
   .input:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,0.3); }
   .badge { border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
-  .calendar-day { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 14px; position: relative; }
-  .calendar-day.delivered { background: #dbeafe; color: #1e40af; font-weight: 600; }
-  .jar-badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    background: #1d4ed8;
-    color: white;
-    font-size: 10px;
-    font-weight: 700;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-    line-height: 1;
-  }
   .nav-blur { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }
-  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 50; }
-  .modal-content { background: white; border-radius: 16px; max-width: 420px; width: 90%; max-height: 90vh; overflow-y: auto; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -49,170 +28,151 @@ let state = {
   currentView: 'landing',
   ownerLoggedIn: false,
   currentCustomer: null,
-  editingCustomer: null,
-  customers: JSON.parse(localStorage.getItem('manoran_customers') || 'null') || [
-    { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-07', jars:1}], payments: [{date:'2026-12-07', amount:20}], pendingRequest: 0 },
-    { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [{date:'2026-12-05', jars:5}], payments: [], pendingRequest: 0 },
-    { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-06', jars:3}], payments: [], pendingRequest: 0 },
-    { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [{date:'2026-12-04', jars:5}], payments: [], pendingRequest: 0 },
-    { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0 }
-  ],
-  bookings: JSON.parse(localStorage.getItem('manoran_bookings') || '[]')
+  customers: [],
+  bookings: [],
+  loading: true,
+  error: null
 };
 
-// Firebase web app configuration.
+// Firebase config
 const firebaseConfig = {
-  apiKey: "AIzaSyC2faxTW4hXUjlqkAvFfph2NbyDZfOFFhU",
-  authDomain: "manoram-ro-water-6c906.firebaseapp.com",
-  databaseURL: "https://manoram-ro-water-6c906-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "manoram-ro-water-6c906",
-  storageBucket: "manoram-ro-water-6c906.firebasestorage.app",
-  messagingSenderId: "62363992921",
-  appId: "1:62363992921:web:962e3bdc5ed5bc6fc3c248"
+  apiKey: "AIzaSyAZW3hTWOoJOVRNO4uy_IAVZSA15B5IGlo",
+  authDomain: "hanuman-c2854.firebaseapp.com",
+  databaseURL: "https://hanuman-c2854-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "hanuman-c2854",
+  storageBucket: "hanuman-c2854.firebasestorage.app",
+  messagingSenderId: "921293946516",
+  appId: "1:921293946516:web:755637f544a8b4ada7be81"
 };
 
-// Firebase Realtime Database connection (REST + live event stream).
-// Data is stored at /manoramRO/{customers,bookings}.
 const FIREBASE_DB_URL = firebaseConfig.databaseURL;
 const FIREBASE_DATA_URL = `${FIREBASE_DB_URL}/manoramRO.json`;
-let firebaseReady = false;
-let firebaseWriteQueue = Promise.resolve();
 let firebaseStream = null;
 
-async function save() {
-  // Keep local cache as a convenience; Firebase is the shared source of truth.
-  localStorage.setItem('manoran_customers', JSON.stringify(state.customers));
-  localStorage.setItem('manoran_bookings', JSON.stringify(state.bookings));
-
-  const snapshot = {
-    customers: state.customers,
-    bookings: state.bookings
-  };
-
-  // Serialize writes so rapid admin actions do not overtake each other.
-  firebaseWriteQueue = firebaseWriteQueue.then(async () => {
-    const response = await fetch(FIREBASE_DATA_URL, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(snapshot)
-    });
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`Firebase write failed (${response.status}): ${detail}`);
-    }
-    firebaseReady = true;
-  }).catch(error => {
-    console.error(error);
-    alert('Firebase sync failed. Check your Realtime Database rules and internet connection. Details: ' + error.message);
-  });
-  return firebaseWriteQueue;
-}
-
+// ---- Firebase helpers ----
 async function loadFirebaseData() {
   const response = await fetch(FIREBASE_DATA_URL);
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Firebase read failed (${response.status}): ${detail}`);
+    throw new Error(`Firebase read failed (${response.status})`);
   }
   return await response.json();
 }
 
-function applyFirebaseData(data, shouldRender = true) {
+async function saveToFirebase() {
+  const snapshot = {
+    customers: state.customers,
+    bookings: state.bookings
+  };
+  const response = await fetch(FIREBASE_DATA_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(snapshot)
+  });
+  if (!response.ok) {
+    throw new Error(`Firebase write failed (${response.status})`);
+  }
+}
+
+function applyFirebaseData(data) {
   if (!data || typeof data !== 'object') return;
   if (Array.isArray(data.customers)) state.customers = data.customers;
   if (Array.isArray(data.bookings)) state.bookings = data.bookings;
-  localStorage.setItem('manoran_customers', JSON.stringify(state.customers));
-  localStorage.setItem('manoran_bookings', JSON.stringify(state.bookings));
 
+  // Keep current customer in sync if they exist
   if (state.currentCustomer) {
-    state.currentCustomer = state.customers.find(c => String(c.id) === String(state.currentCustomer.id)) || null;
-    if (!state.currentCustomer && state.currentView === 'customerDash') state.currentView = 'customerLogin';
+    const fresh = state.customers.find(c => String(c.id) === String(state.currentCustomer.id));
+    state.currentCustomer = fresh || null;
+    if (!state.currentCustomer && state.currentView === 'customerDash') {
+      state.currentView = 'customerLogin';
+    }
   }
-  if (state.editingCustomer) {
-    state.editingCustomer = state.customers.find(c => String(c.id) === String(state.editingCustomer.id)) || null;
-  }
-
-  // Do not interrupt someone who is currently typing into a form.
-  const active = document.activeElement;
-  const typing = active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
-  if (shouldRender && !typing) render();
 }
 
-function startFirebaseLiveSync() {
+function startLiveSync() {
   if (firebaseStream) firebaseStream.close();
   firebaseStream = new EventSource(FIREBASE_DATA_URL);
-  firebaseStream.addEventListener('put', async event => {
+  firebaseStream.addEventListener('put', async (event) => {
     try {
-      const message = JSON.parse(event.data);
-      if (message.path === '/') applyFirebaseData(message.data);
+      const msg = JSON.parse(event.data);
+      if (msg.path === '/') applyFirebaseData(msg.data);
       else {
-        // For nested changes, fetch the complete current snapshot to keep arrays consistent.
         const latest = await loadFirebaseData();
         applyFirebaseData(latest);
       }
-    } catch (error) {
-      console.error('Firebase live update error:', error);
+      if (!state.loading) render();
+    } catch (e) {
+      console.error('Live update error', e);
     }
   });
   firebaseStream.addEventListener('patch', async () => {
     try {
       const latest = await loadFirebaseData();
       applyFirebaseData(latest);
-    } catch (error) {
-      console.error('Firebase live update error:', error);
+      if (!state.loading) render();
+    } catch (e) {
+      console.error('Live patch error', e);
     }
-  });
-  firebaseStream.addEventListener('error', error => {
-    console.warn('Firebase live connection interrupted; browser will retry.', error);
   });
 }
 
 async function initializeFirebase() {
+  state.loading = true;
+  state.error = null;
   render();
   try {
-    const data = await loadFirebaseData();
+    let data = await loadFirebaseData();
     if (data === null) {
-      // First run only: copy this browser's existing records to the shared database.
-      await save();
+      // First time: seed with default customers so login works
+      state.customers = [
+        { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-07', jars:1}], payments: [{date:'2026-12-07', amount:20}], pendingRequest: 0 },
+        { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [{date:'2026-12-05', jars:5}], payments: [], pendingRequest: 0 },
+        { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-06', jars:3}], payments: [], pendingRequest: 0 },
+        { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [{date:'2026-12-04', jars:5}], payments: [], pendingRequest: 0 },
+        { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0 }
+      ];
+      state.bookings = [];
+      await saveToFirebase();
     } else {
-      applyFirebaseData(data, true);
+      applyFirebaseData(data);
     }
-    firebaseReady = true;
-    startFirebaseLiveSync();
-    console.info('Manoram RO Water connected to Firebase Realtime Database.');
+    startLiveSync();
+    state.loading = false;
+    render();
   } catch (error) {
     console.error(error);
-    alert('Could not connect to Firebase Realtime Database. Check the database URL and rules. Details: ' + error.message);
+    state.error = 'Could not connect to Firebase. Check database rules and internet. ' + error.message;
+    state.loading = false;
+    render();
   }
 }
 
-function getTotals() {
-  let billed = 0, collected = 0;
-  state.customers.forEach(c => {
-    const jars = (c.deliveries || []).reduce((s, d) => s + d.jars, 0);
-    billed += jars * c.jarPrice;
-    collected += (c.payments || []).reduce((s, p) => s + p.amount, 0);
-  });
-  return { billed, collected, pending: billed - collected };
-}
-
+// ---- Views ----
 function render() {
   const app = document.getElementById('app');
-  switch(state.currentView) {
+  if (state.loading) {
+    app.innerHTML = `<div class="min-h-screen flex items-center justify-center"><div class="text-slate-500">Connecting to Firebase…</div></div>`;
+    return;
+  }
+  if (state.error) {
+    app.innerHTML = `
+      <div class="min-h-screen flex items-center justify-center p-4">
+        <div class="card p-6 max-w-md text-center">
+          <div class="text-red-600 font-semibold mb-2">Connection error</div>
+          <div class="text-sm text-slate-600 mb-4">${state.error}</div>
+          <button onclick="initializeFirebase()" class="btn-primary px-6 py-2">Retry</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  switch (state.currentView) {
     case 'landing': app.innerHTML = landingView(); break;
     case 'customerLogin': app.innerHTML = customerLoginView(); break;
     case 'customerDash': app.innerHTML = customerDashView(); break;
     case 'ownerLogin': app.innerHTML = ownerLoginView(); break;
     case 'ownerDash': app.innerHTML = ownerDashView(); break;
-    case 'addCustomer': app.innerHTML = addCustomerView(); break;
-    case 'records': app.innerHTML = recordsView(); break;
-    case 'deliveries': app.innerHTML = deliveriesView(); break;
-    case 'bookOrder': app.innerHTML = bookOrderView(); break;
-    case 'bookings': app.innerHTML = bookingsView(); break;
-    case 'editCustomer': app.innerHTML = editCustomerView(); break;
     default: app.innerHTML = landingView();
   }
-  attachEvents();
 }
 
 function landingView() {
@@ -222,85 +182,22 @@ function landingView() {
       <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
         <div class="flex items-center gap-2">
           <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold">RO</div>
-          <span class="font-semibold text-slate-800 text-lg">Manoran RO Water</span>
+          <span class="font-semibold text-lg">Manoran RO Water</span>
         </div>
         <div class="flex gap-2 sm:gap-4 items-center">
-          <button onclick="state.currentView='bookOrder'; render()" class="text-sm text-slate-600 hover:text-slate-900 hidden sm:inline">Book Order</button>
-          <button onclick="state.currentView='customerLogin'; render()" class="text-sm text-slate-600 hover:text-slate-900">Customer sign in</button>
+          <button onclick="state.currentView='customerLogin'; render()" class="text-sm text-slate-600">Customer sign in</button>
           <button onclick="state.currentView='ownerLogin'; render()" class="text-sm bg-blue-600 text-white px-4 py-2 rounded-full">Owner admin</button>
         </div>
       </div>
     </header>
-
-    <main class="max-w-5xl mx-auto px-4 pt-12 pb-20">
-      <div class="text-center mb-10">
-        <div class="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 text-xs font-medium px-4 py-1.5 rounded-full mb-5">
-          <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span> LOCAL RO WATER DELIVERY
-        </div>
-        <h1 class="text-4xl sm:text-5xl md:text-6xl font-bold text-slate-900 leading-tight mb-4">
-          The easy way<br>to keep your<br><span class="text-blue-600">water flowing.</span>
-        </h1>
-        <p class="text-lg text-slate-600 max-w-xl mx-auto mb-6">Reliable RO water jars for homes, shops, and everyday routines.</p>
-        
-        <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-full px-5 py-2 text-sm shadow-sm mb-8">
-          <span class="text-slate-500">Customer Support:</span>
-          <a href="tel:8840636312" class="font-semibold text-blue-600">8840636312</a>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-4 justify-center mb-10">
-          <button onclick="state.currentView='bookOrder'; render()" class="btn-primary px-8 py-4 text-lg shadow-lg shadow-blue-200">Book Order →</button>
-          <button onclick="state.currentView='customerLogin'; render()" class="bg-white border border-slate-200 px-8 py-4 rounded-full text-lg hover:bg-slate-50">Customer portal</button>
-        </div>
+    <main class="max-w-5xl mx-auto px-4 pt-16 pb-20 text-center">
+      <h1 class="text-4xl sm:text-5xl font-bold text-slate-900 mb-4">The easy way<br>to keep your<br><span class="text-blue-600">water flowing.</span></h1>
+      <p class="text-lg text-slate-600 mb-8">Reliable RO water jars. Sign in works on any phone via Firebase.</p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <button onclick="state.currentView='customerLogin'; render()" class="btn-primary px-8 py-4 text-lg">Customer portal</button>
+        <button onclick="state.currentView='ownerLogin'; render()" class="bg-white border border-slate-200 px-8 py-4 rounded-full text-lg">Owner admin</button>
       </div>
-
-      <div class="grid md:grid-cols-2 gap-8 items-center">
-        <div class="relative">
-          <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-100">
-            <div class="w-36 h-44 mx-auto bg-gradient-to-b from-blue-100 to-blue-50 rounded-2xl flex flex-col items-center justify-center border-2 border-blue-200">
-              <div class="text-5xl font-bold text-blue-600">RO</div>
-              <div class="text-xs text-blue-500 tracking-widest mt-1">PURE WATER</div>
-            </div>
-            <div class="absolute -top-3 left-2 bg-white rounded-2xl shadow-lg px-4 py-3 text-sm">
-              <div class="flex items-center gap-2 text-blue-600 font-medium">💧 Fresh at your door</div>
-              <div class="text-xs text-slate-400 mt-0.5">On the schedule you choose</div>
-            </div>
-            <div class="absolute top-16 -right-2 bg-white rounded-2xl shadow-lg px-4 py-3 text-sm">
-              <div class="flex items-center gap-2 text-emerald-600 font-medium">✓ Clean. Consistent. Local.</div>
-            </div>
-          </div>
-        </div>
-        <div class="space-y-4">
-          <div class="card p-5 flex items-start gap-4">
-            <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 text-xl">📦</div>
-            <div>
-              <div class="font-semibold">Daily or On-request</div>
-              <div class="text-sm text-slate-500">Flexible delivery plans for every home</div>
-            </div>
-          </div>
-          <div class="card p-5 flex items-start gap-4">
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 text-xl">✓</div>
-            <div>
-              <div class="font-semibold">Track & Pay easily</div>
-              <div class="text-sm text-slate-500">View history and settle bills in one place</div>
-            </div>
-          </div>
-          <div class="card p-5 flex items-start gap-4">
-            <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 text-xl">📞</div>
-            <div>
-              <div class="font-semibold">Need help?</div>
-              <div class="text-sm text-slate-500">Call <strong class="text-blue-600">8840636312</strong> for support</div>
-            </div>
-          </div>
-          <div class="flex items-center gap-3 text-sm text-slate-500 pt-2">
-            <div class="flex -space-x-2">
-              <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-medium">V</div>
-              <div class="w-8 h-8 rounded-full bg-slate-300 flex items-center justify-center text-xs font-medium">S</div>
-              <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-medium">R</div>
-            </div>
-            Simple service for <strong class="text-slate-700">${state.customers.length} local homes</strong>
-          </div>
-        </div>
-      </div>
+      <p class="mt-8 text-sm text-slate-500">Customer Support: <a href="tel:8840636312" class="text-blue-600 font-medium">8840636312</a></p>
     </main>
   </div>`;
 }
@@ -309,19 +206,15 @@ function customerLoginView() {
   return `
   <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
     <div class="w-full max-w-md">
-      <div class="text-center mb-8">
-        <div class="inline-flex items-center gap-2 text-emerald-600 text-sm font-medium mb-2">
-          <span class="w-2 h-2 bg-emerald-500 rounded-full"></span> View-only by design
-        </div>
-        <p class="text-xs text-slate-400">Your profile is private to you.</p>
-      </div>
       <div class="card p-8">
-        <h2 class="text-xl font-semibold mb-6">Customer sign in</h2>
+        <h2 class="text-xl font-semibold mb-2">Customer sign in</h2>
+        <p class="text-sm text-slate-500 mb-6">Works on any phone. Data comes from Firebase.</p>
         <label class="text-sm text-slate-600 block mb-1">Your name</label>
         <input id="custName" class="input mb-4" placeholder="Enter your name">
         <label class="text-sm text-slate-600 block mb-1">4-digit PIN</label>
         <input id="custPin" type="password" maxlength="4" class="input mb-6" placeholder="••••">
         <button onclick="customerLogin()" class="w-full bg-slate-800 text-white py-3 rounded-xl font-medium">Open my record</button>
+        <div id="loginMsg" class="text-sm text-red-600 mt-3 text-center"></div>
       </div>
       <div class="text-center mt-6">
         <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back to home</button>
@@ -330,26 +223,47 @@ function customerLoginView() {
   </div>`;
 }
 
-function customerLogin() {
-  const name = document.getElementById('custName').value.trim().toLowerCase();
-  const pin = document.getElementById('custPin').value;
-  const cust = state.customers.find(c => c.name.toLowerCase() === name && c.pin === pin);
-  if (cust) {
-    state.currentCustomer = cust;
-    state.currentView = 'customerDash';
-    render();
-  } else {
-    alert('Invalid name or PIN');
+async function customerLogin() {
+  const nameInput = document.getElementById('custName');
+  const pinInput = document.getElementById('custPin');
+  const msg = document.getElementById('loginMsg');
+  const name = nameInput.value.trim().toLowerCase();
+  const pin = pinInput.value;
+
+  if (!name || !pin) {
+    msg.textContent = 'Please enter name and PIN';
+    return;
+  }
+
+  msg.textContent = 'Checking…';
+  try {
+    // Always pull the latest customers from Firebase before checking login
+    const data = await loadFirebaseData();
+    applyFirebaseData(data || {});
+
+    const cust = state.customers.find(c => c.name.toLowerCase() === name && c.pin === pin);
+    if (cust) {
+      state.currentCustomer = cust;
+      state.currentView = 'customerDash';
+      render();
+    } else {
+      msg.textContent = 'Invalid name or PIN';
+    }
+  } catch (e) {
+    msg.textContent = 'Could not reach Firebase. Try again.';
+    console.error(e);
   }
 }
 
 function customerDashView() {
   const c = state.currentCustomer;
   if (!c) { state.currentView = 'customerLogin'; return customerLoginView(); }
-  const jars = (c.deliveries || []).reduce((s,d)=>s+d.jars,0);
-  const total = jars * c.jarPrice;
-  const paid = (c.payments || []).reduce((s,p)=>s+p.amount,0);
+
+  const jars = (c.deliveries || []).reduce((s, d) => s + d.jars, 0);
+  const total = jars * (c.jarPrice || 20);
+  const paid = (c.payments || []).reduce((s, p) => s + p.amount, 0);
   const pending = total - paid;
+
   return `
   <div class="min-h-screen bg-slate-50">
     <header class="nav-blur sticky top-0 border-b border-slate-100">
@@ -358,103 +272,324 @@ function customerDashView() {
           <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
           <span class="font-semibold">Manoran RO Water</span>
         </div>
-        <button onclick="state.currentCustomer=null; state.currentView='landing'; render()" class="text-sm text-slate-500">Sign out</button>
+        <button onclick="signOutCustomer()" class="text-sm text-slate-500">Sign out</button>
       </div>
     </header>
     <main class="max-w-2xl mx-auto px-4 py-8">
       <div class="text-xs text-slate-400 tracking-wider mb-1">MY WATER DESK</div>
       <h1 class="text-3xl font-bold text-slate-900 mb-1">Welcome, ${c.name}</h1>
-      <p class="text-slate-500 mb-2">Your personal delivery record, kept simple.</p>
-      <span class="badge bg-slate-100 text-slate-500 text-xs">Read-only</span>
+      <p class="text-slate-500 mb-4">Your record is synced in real time from Firebase.</p>
+      <span class="badge bg-emerald-50 text-emerald-700 text-xs">Live from Firebase</span>
 
       <div class="card p-6 mt-6">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-500">📍</div>
-          <div>
-            <div class="text-sm text-slate-500">Your plan</div>
-            <div class="font-semibold">${c.mode}</div>
-            <div class="text-sm text-slate-500">₹${c.jarPrice} per jar</div>
-            ${c.bookingInfo ? `<div class="text-xs text-blue-600 mt-1">Booking: ${c.bookingInfo.jars} jars on ${c.bookingInfo.date} at ${c.bookingInfo.time}</div>` : ''}
+        <div class="text-sm text-slate-500">Your plan</div>
+        <div class="font-semibold text-lg">${c.mode || 'On request'}</div>
+        <div class="text-sm text-slate-500">₹${c.jarPrice || 20} per jar</div>
+      </div>
+
+      <div class="card p-6 mt-4">
+        <div class="text-sm text-slate-500">Your bill</div>
+        <div class="font-semibold text-lg ${pending > 0 ? 'text-amber-600' : 'text-emerald-600'}">${pending > 0 ? '₹' + pending + ' pending' : 'Settled'}</div>
+        <div class="text-xs text-slate-400 mt-1">${jars} jars · ₹${total} total · ₹${paid} paid</div>
+      </div>
+
+      <div class="card p-6 mt-4">
+        <div class="font-medium mb-2">Recent deliveries</div>
+        ${(c.deliveries || []).slice().reverse().slice(0, 5).map(d => `
+          <div class="flex justify-between text-sm py-1 border-b border-slate-100 last:border-0">
+            <span>${d.date}</span>
+            <span>${d.jars} jar${d.jars > 1 ? 's' : ''}</span>
           </div>
-        </div>
-      </div>
-
-      <div class="card p-6 mt-4">
-        <div class="flex items-start gap-3 mb-4">
-          <div class="w-10 h-10 rounded-full bg-pink-50 flex items-center justify-center text-pink-500">↗</div>
-          <div class="font-medium">Need extra jars?</div>
-        </div>
-        <div class="flex gap-3">
-          <select id="extraJars" class="input flex-1">
-            <option>1 jar</option>
-            <option>2 jars</option>
-            <option>3 jars</option>
-          </select>
-          <button onclick="requestExtra()" id="requestBtn" class="bg-slate-900 text-white px-6 rounded-xl">Request</button>
-        </div>
-      </div>
-
-      <div class="card p-6 mt-4">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">₹</div>
-          <div>
-            <div class="text-sm text-slate-500">Your bill</div>
-            <div class="font-semibold ${pending > 0 ? 'text-amber-600' : ''}">${pending > 0 ? '₹'+pending+' pending' : 'Settled'}</div>
-            <div class="text-xs text-slate-400">${jars} jars · ₹${total} total · ₹${paid} paid</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card p-6 mt-4">
-        <div class="text-xs text-slate-400 tracking-wider">DELIVERY HISTORY</div>
-        <div class="font-semibold mb-1">Your record</div>
-        <div class="text-xs text-slate-400 mb-4">Private to you</div>
-        <div class="flex items-center justify-between mb-3">
-          <div class="bg-slate-50 rounded-lg px-3 py-1 text-sm">Dec 2026</div>
-          <div class="text-sm text-slate-500">${jars} jars · ₹${total}</div>
-        </div>
-        <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 mb-2">
-          ${['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','26','27','28','29','30','31'].map(d => {
-            const dateStr = '2026-12-' + d.padStart(2,'0');
-            const dayDeliveries = (c.deliveries || []).filter(del => del.date === dateStr);
-            const jarsOnDay = dayDeliveries.reduce((s, del) => s + del.jars, 0);
-            const delivered = jarsOnDay > 0;
-            return `<div class="calendar-day ${delivered ? 'delivered' : 'text-slate-300'}">${d}${delivered ? `<span class="jar-badge">${jarsOnDay}</span>` : ''}</div>`;
-          }).join('')}
-        </div>
-        <div class="text-xs text-slate-500 mt-2">Delivered on<br><span class="text-slate-400">${(c.deliveries || []).length ? (c.deliveries || []).map(d=>d.date).join(', ') : 'No deliveries in Dec 2026.'}</span></div>
+        `).join('') || '<div class="text-sm text-slate-400">No deliveries yet</div>'}
       </div>
     </main>
   </div>`;
 }
 
-function requestExtra() {
-  const jars = parseInt(document.getElementById('extraJars').value);
-  const btn = document.getElementById('requestBtn');
-  btn.textContent = 'Sending...';
-  btn.disabled = true;
-  setTimeout(() => {
-    state.currentCustomer.pendingRequest = (state.currentCustomer.pendingRequest || 0) + jars;
-    const idx = state.customers.findIndex(c => c.id === state.currentCustomer.id);
-    state.customers[idx] = state.currentCustomer;
-    save();
-    btn.textContent = 'Requested';
-    setTimeout(() => { btn.textContent = 'Request'; btn.disabled = false; }, 1500);
-  }, 800);
+function signOutCustomer() {
+  state.currentCustomer = null;
+  state.currentView = 'landing';
+  render();
 }
 
 function ownerLoginView() {
   return `
   <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md text-center">
-      <div class="text-xs tracking-widest text-blue-600 font-medium mb-4">OWNER ACCESS</div>
-      <h1 class="text-4xl font-bold text-slate-900 mb-3">Keep every delivery<br>moving.</h1>
-      <p class="text-slate-500 mb-8">Manage your Manoram RO Water customers and<br>daily jar rhythm from one calm workspace.</p>
-      <div class="card p-6 text-left">
-        <h3 class="font-semibold mb-4">Admin Sign In</h3>
-        <label class="text-sm text-slate-600">Password</label>
-        <input id="adminPassword" type="password" class="input mt-1 mb-4" placeholder="Enter admin password">
-        <button onclick="adminLogin()" class="btn-primary w-full py-3">Continue →</button>
+    <div class="w-full max-w-md">
+      <div class="card p-8">
+        <h2 class="text-xl font-semibold mb-6">Owner admin</h2>
+        <input id="adminPass" type="password" class="input mb-6" placeholder="Admin password">
+        <button onclick="ownerLogin()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-medium">Sign in</button>
+        <div id="adminMsg" class="text-sm text-red-600 mt-3 text-center"></div>
+      </div>
+      <div class="text-center mt-6">
+        <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function ownerLogin() {
+  const pass = document.getElementById('adminPass').value;
+  const msg = document.getElementById('adminMsg');
+  if (pass === ADMIN_PASSWORD) {
+    state.ownerLoggedIn = true;
+    state.currentView = 'ownerDash';
+    render();
+  } else {
+    msg.textContent = 'Wrong password';
+  }
+}
+
+function ownerDashView() {
+  return `
+  <div class="min-h-screen bg-slate-50">
+    <header class="nav-blur sticky top-0 border-b">
+      <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+        <span class="font-semibold">Owner Dashboard</span>
+        <button onclick="state.ownerLoggedIn=false; state.currentView='landing'; render()" class="text-sm text-slate-500">Sign out</button>
+      </div>
+    </header>
+    <main class="max-w-4xl mx-auto px-4 py-8">
+      <h1 class="text-2xl font-bold mb-6">Customers (${state.customers.length})</h1>
+      <div class="space-y-3">
+        ${state.customers.map(c => `
+          <div class="card p-4 flex justify-between items-center">
+            <div>
+              <div class="font-medium">${c.name}</div>
+              <div class="text-xs text-slate-500">PIN: ${c.pin} · ${c.mode} · ₹${c.jarPrice}/jar</div>
+            </div>
+            <div class="text-sm text-slate-400">${(c.deliveries||[]).reduce((s,d)=>s+d.jars,0)} jars</div>
+          </div>
+        `).join('')}
+      </div>
+      <p class="mt-8 text-sm text-slate-500">All customer data is stored in Firebase Realtime Database. Any phone can sign in with the correct name + PIN.</p>
+    </main>
+  </div>`;
+}
+
+// Start
+document.addEventListener('DOMContentLoaded', initializeFirebase);
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manoran RO Water</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+  .card { background: white; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .btn-primary { background: #2563eb; color: white; border-radius: 9999px; font-weight: 500; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .input { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; width: 100%; outline: none; }
+  .input:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,0.3); }
+  .badge { border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
+  .nav-blur { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }
+</style>
+</head>
+<body class="min-h-screen">
+<div id="app"></div>
+
+<script>
+const ADMIN_PASSWORD = "Vinay$3232$";
+const BOOKING_PRICE = 25;
+
+let state = {
+  currentView: 'landing',
+  ownerLoggedIn: false,
+  currentCustomer: null,
+  customers: [],
+  bookings: [],
+  loading: true,
+  error: null
+};
+
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyAZW3hTWOoJOVRNO4uy_IAVZSA15B5IGlo",
+  authDomain: "hanuman-c2854.firebaseapp.com",
+  databaseURL: "https://hanuman-c2854-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "hanuman-c2854",
+  storageBucket: "hanuman-c2854.firebasestorage.app",
+  messagingSenderId: "921293946516",
+  appId: "1:921293946516:web:755637f544a8b4ada7be81"
+};
+
+const FIREBASE_DB_URL = firebaseConfig.databaseURL;
+const FIREBASE_DATA_URL = `${FIREBASE_DB_URL}/manoramRO.json`;
+let firebaseStream = null;
+
+// ---- Firebase helpers ----
+async function loadFirebaseData() {
+  const response = await fetch(FIREBASE_DATA_URL);
+  if (!response.ok) {
+    throw new Error(`Firebase read failed (${response.status})`);
+  }
+  return await response.json();
+}
+
+async function saveToFirebase() {
+  const snapshot = {
+    customers: state.customers,
+    bookings: state.bookings
+  };
+  const response = await fetch(FIREBASE_DATA_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(snapshot)
+  });
+  if (!response.ok) {
+    throw new Error(`Firebase write failed (${response.status})`);
+  }
+}
+
+function applyFirebaseData(data) {
+  if (!data || typeof data !== 'object') return;
+  if (Array.isArray(data.customers)) state.customers = data.customers;
+  if (Array.isArray(data.bookings)) state.bookings = data.bookings;
+
+  // Keep current customer in sync if they exist
+  if (state.currentCustomer) {
+    const fresh = state.customers.find(c => String(c.id) === String(state.currentCustomer.id));
+    state.currentCustomer = fresh || null;
+    if (!state.currentCustomer && state.currentView === 'customerDash') {
+      state.currentView = 'customerLogin';
+    }
+  }
+}
+
+function startLiveSync() {
+  if (firebaseStream) firebaseStream.close();
+  firebaseStream = new EventSource(FIREBASE_DATA_URL);
+  firebaseStream.addEventListener('put', async (event) => {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg.path === '/') applyFirebaseData(msg.data);
+      else {
+        const latest = await loadFirebaseData();
+        applyFirebaseData(latest);
+      }
+      if (!state.loading) render();
+    } catch (e) {
+      console.error('Live update error', e);
+    }
+  });
+  firebaseStream.addEventListener('patch', async () => {
+    try {
+      const latest = await loadFirebaseData();
+      applyFirebaseData(latest);
+      if (!state.loading) render();
+    } catch (e) {
+      console.error('Live patch error', e);
+    }
+  });
+}
+
+async function initializeFirebase() {
+  state.loading = true;
+  state.error = null;
+  render();
+  try {
+    let data = await loadFirebaseData();
+    if (data === null) {
+      // First time: seed with default customers so login works
+      state.customers = [
+        { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-07', jars:1}], payments: [{date:'2026-12-07', amount:20}], pendingRequest: 0 },
+        { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [{date:'2026-12-05', jars:5}], payments: [], pendingRequest: 0 },
+        { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-06', jars:3}], payments: [], pendingRequest: 0 },
+        { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [{date:'2026-12-04', jars:5}], payments: [], pendingRequest: 0 },
+        { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0 }
+      ];
+      state.bookings = [];
+      await saveToFirebase();
+    } else {
+      applyFirebaseData(data);
+    }
+    startLiveSync();
+    state.loading = false;
+    render();
+  } catch (error) {
+    console.error(error);
+    state.error = 'Could not connect to Firebase. Check database rules and internet. ' + error.message;
+    state.loading = false;
+    render();
+  }
+}
+
+// ---- Views ----
+function render() {
+  const app = document.getElementById('app');
+  if (state.loading) {
+    app.innerHTML = `<div class="min-h-screen flex items-center justify-center"><div class="text-slate-500">Connecting to Firebase…</div></div>`;
+    return;
+  }
+  if (state.error) {
+    app.innerHTML = `
+      <div class="min-h-screen flex items-center justify-center p-4">
+        <div class="card p-6 max-w-md text-center">
+          <div class="text-red-600 font-semibold mb-2">Connection error</div>
+          <div class="text-sm text-slate-600 mb-4">${state.error}</div>
+          <button onclick="initializeFirebase()" class="btn-primary px-6 py-2">Retry</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  switch (state.currentView) {
+    case 'landing': app.innerHTML = landingView(); break;
+    case 'customerLogin': app.innerHTML = customerLoginView(); break;
+    case 'customerDash': app.innerHTML = customerDashView(); break;
+    case 'ownerLogin': app.innerHTML = ownerLoginView(); break;
+    case 'ownerDash': app.innerHTML = ownerDashView(); break;
+    default: app.innerHTML = landingView();
+  }
+}
+
+function landingView() {
+  return `
+  <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-sky-50">
+    <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold">RO</div>
+          <span class="font-semibold text-lg">Manoran RO Water</span>
+        </div>
+        <div class="flex gap-2 sm:gap-4 items-center">
+          <button onclick="state.currentView='customerLogin'; render()" class="text-sm text-slate-600">Customer sign in</button>
+          <button onclick="state.currentView='ownerLogin'; render()" class="text-sm bg-blue-600 text-white px-4 py-2 rounded-full">Owner admin</button>
+        </div>
+      </div>
+    </header>
+    <main class="max-w-5xl mx-auto px-4 pt-16 pb-20 text-center">
+      <h1 class="text-4xl sm:text-5xl font-bold text-slate-900 mb-4">The easy way<br>to keep your<br><span class="text-blue-600">water flowing.</span></h1>
+      <p class="text-lg text-slate-600 mb-8">Reliable RO water jars. Sign in works on any phone via Firebase.</p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <button onclick="state.currentView='customerLogin'; render()" class="btn-primary px-8 py-4 text-lg">Customer portal</button>
+        <button onclick="state.currentView='ownerLogin'; render()" class="bg-white border border-slate-200 px-8 py-4 rounded-full text-lg">Owner admin</button>
+      </div>
+      <p class="mt-8 text-sm text-slate-500">Customer Support: <a href="tel:8840636312" class="text-blue-600 font-medium">8840636312</a></p>
+    </main>
+  </div>`;
+}
+
+function customerLoginView() {
+  return `
+  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+      <div class="card p-8">
+        <h2 class="text-xl font-semibold mb-2">Customer sign in</h2>
+        <p class="text-sm text-slate-500 mb-6">Works on any phone. Data comes from Firebase.</p>
+        <label class="text-sm text-slate-600 block mb-1">Your name</label>
+        <input id="custName" class="input mb-4" placeholder="Enter your name">
+        <label class="text-sm text-slate-600 block mb-1">4-digit PIN</label>
+        <input id="custPin" type="password" maxlength="4" class="input mb-6" placeholder="••••">
+        <button onclick="customerLogin()" class="w-full bg-slate-800 text-white py-3 rounded-xl font-medium">Open my record</button>
+        <div id="loginMsg" class="text-sm text-red-600 mt-3 text-center"></div>
       </div>
       <div class="text-center mt-6">
         <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back to home</button>
@@ -463,567 +598,153 @@ function ownerLoginView() {
   </div>`;
 }
 
-function adminLogin() {
-  const pw = document.getElementById('adminPassword').value;
-  if (pw === ADMIN_PASSWORD) {
-    state.ownerLoggedIn = true;
-    state.currentView = 'ownerDash';
-    render();
-  } else {
-    alert('Incorrect password');
+async function customerLogin() {
+  const nameInput = document.getElementById('custName');
+  const pinInput = document.getElementById('custPin');
+  const msg = document.getElementById('loginMsg');
+  const name = nameInput.value.trim().toLowerCase();
+  const pin = pinInput.value;
+
+  if (!name || !pin) {
+    msg.textContent = 'Please enter name and PIN';
+    return;
+  }
+
+  msg.textContent = 'Checking…';
+  try {
+    // Always pull the latest customers from Firebase before checking login
+    const data = await loadFirebaseData();
+    applyFirebaseData(data || {});
+
+    const cust = state.customers.find(c => c.name.toLowerCase() === name && c.pin === pin);
+    if (cust) {
+      state.currentCustomer = cust;
+      state.currentView = 'customerDash';
+      render();
+    } else {
+      msg.textContent = 'Invalid name or PIN';
+    }
+  } catch (e) {
+    msg.textContent = 'Could not reach Firebase. Try again.';
+    console.error(e);
   }
 }
 
-function ownerDashView() {
-  const t = getTotals();
-  const requests = state.customers.filter(c => c.pendingRequest > 0).length;
-  const openBookings = state.bookings.filter(b => b.status === 'pending' || !b.status).length;
+function customerDashView() {
+  const c = state.currentCustomer;
+  if (!c) { state.currentView = 'customerLogin'; return customerLoginView(); }
+
+  const jars = (c.deliveries || []).reduce((s, d) => s + d.jars, 0);
+  const total = jars * (c.jarPrice || 20);
+  const paid = (c.payments || []).reduce((s, p) => s + p.amount, 0);
+  const pending = total - paid;
+
   return `
   <div class="min-h-screen bg-slate-50">
     <header class="nav-blur sticky top-0 border-b border-slate-100">
-      <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
         <div class="flex items-center gap-2">
           <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
           <span class="font-semibold">Manoran RO Water</span>
         </div>
-        <button onclick="state.ownerLoggedIn=false; state.currentView='landing'; render()" class="text-sm text-slate-500">Sign out</button>
+        <button onclick="signOutCustomer()" class="text-sm text-slate-500">Sign out</button>
       </div>
     </header>
-    <main class="max-w-4xl mx-auto px-4 py-8">
-      <div class="text-xs tracking-widest text-slate-400 mb-1">OWNER WORKSPACE</div>
-      <h1 class="text-4xl font-bold text-slate-900">Good morning,<br>Owner.</h1>
-      <p class="text-slate-500 mt-1 mb-4">A clear view of today’s water rhythm.</p>
-      <span class="badge bg-slate-900 text-white text-xs">Owner admin</span>
+    <main class="max-w-2xl mx-auto px-4 py-8">
+      <div class="text-xs text-slate-400 tracking-wider mb-1">MY WATER DESK</div>
+      <h1 class="text-3xl font-bold text-slate-900 mb-1">Welcome, ${c.name}</h1>
+      <p class="text-slate-500 mb-4">Your record is synced in real time from Firebase.</p>
+      <span class="badge bg-emerald-50 text-emerald-700 text-xs">Live from Firebase</span>
 
-      <div class="grid md:grid-cols-4 gap-4 mt-8">
-        <div class="card p-6">
-          <div class="text-xs text-slate-400 tracking-wider">ACTIVE CUSTOMERS</div>
-          <div class="text-4xl font-bold text-blue-600 mt-1">${state.customers.length}</div>
-          <div class="text-xs text-slate-400 mt-1">private records</div>
-        </div>
-        <div class="card p-6">
-          <div class="text-xs text-slate-400 tracking-wider">OPEN REQUESTS</div>
-          <div class="text-4xl font-bold text-blue-600 mt-1">${requests}</div>
-          <div class="text-xs text-slate-400 mt-1">ready for your desk</div>
-        </div>
-        <div class="card p-6">
-          <div class="text-xs text-slate-400 tracking-wider">BOOKINGS</div>
-          <div class="text-4xl font-bold text-blue-600 mt-1">${openBookings}</div>
-          <div class="text-xs text-slate-400 mt-1">new orders</div>
-        </div>
-        <div class="card p-6">
-          <div class="text-xs text-slate-400 tracking-wider">TODAY</div>
-          <div class="text-2xl font-bold text-blue-600 mt-1">2026-12-07</div>
-          <div class="text-xs text-slate-400 mt-1">delivery date</div>
-        </div>
+      <div class="card p-6 mt-6">
+        <div class="text-sm text-slate-500">Your plan</div>
+        <div class="font-semibold text-lg">${c.mode || 'On request'}</div>
+        <div class="text-sm text-slate-500">₹${c.jarPrice || 20} per jar</div>
       </div>
 
-      <div class="mt-8 flex flex-wrap gap-3">
-        <button onclick="state.currentView='deliveries'; render()" class="btn-primary px-6 py-3">Today’s deliveries</button>
-        <button onclick="state.currentView='records'; render()" class="bg-white border border-slate-200 px-6 py-3 rounded-full">Records & payments</button>
-        <button onclick="state.currentView='bookings'; render()" class="bg-white border border-slate-200 px-6 py-3 rounded-full">Booking Requests</button>
-        <button onclick="state.currentView='addCustomer'; render()" class="bg-white border border-slate-200 px-6 py-3 rounded-full">+ Add customer</button>
+      <div class="card p-6 mt-4">
+        <div class="text-sm text-slate-500">Your bill</div>
+        <div class="font-semibold text-lg ${pending > 0 ? 'text-amber-600' : 'text-emerald-600'}">${pending > 0 ? '₹' + pending + ' pending' : 'Settled'}</div>
+        <div class="text-xs text-slate-400 mt-1">${jars} jars · ₹${total} total · ₹${paid} paid</div>
+      </div>
+
+      <div class="card p-6 mt-4">
+        <div class="font-medium mb-2">Recent deliveries</div>
+        ${(c.deliveries || []).slice().reverse().slice(0, 5).map(d => `
+          <div class="flex justify-between text-sm py-1 border-b border-slate-100 last:border-0">
+            <span>${d.date}</span>
+            <span>${d.jars} jar${d.jars > 1 ? 's' : ''}</span>
+          </div>
+        `).join('') || '<div class="text-sm text-slate-400">No deliveries yet</div>'}
       </div>
     </main>
   </div>`;
 }
 
-function addCustomerView() {
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <button onclick="state.currentView='ownerDash'; render()" class="text-sm text-slate-500">← Back</button>
-        <span class="font-semibold">Add customer</span>
-        <div></div>
-      </div>
-    </header>
-    <main class="max-w-md mx-auto px-4 py-8">
-      <div class="card p-6">
-        <div class="text-xs text-slate-400 mb-1">NEW RECORD</div>
-        <h2 class="text-xl font-semibold mb-6">Add customer</h2>
-        <label class="text-sm text-slate-600">Name</label>
-        <input id="newName" class="input mb-4" placeholder="Customer name">
-        <label class="text-sm text-slate-600">PIN</label>
-        <input id="newPin" class="input mb-4" placeholder="4 digits" maxlength="4">
-        <div class="grid grid-cols-2 gap-4 mb-4">
-          <div>
-            <label class="text-sm text-slate-600">Jar price</label>
-            <input id="newPrice" class="input" value="20">
-          </div>
-          <div>
-            <label class="text-sm text-slate-600">Mode</label>
-            <select id="newMode" class="input" onchange="toggleJarsSelect()">
-              <option value="Daily">Daily</option>
-              <option value="On request">On request</option>
-              <option value="Alternate">Alternate</option>
-            </select>
-          </div>
-        </div>
-        <div id="jarsSelectWrap">
-          <label class="text-sm text-slate-600">Jars per delivery</label>
-          <select id="newJars" class="input mb-6">
-            <option value="1">1 jar every day</option>
-            <option value="2">2 jars every day</option>
-            <option value="3">3 jars every day</option>
-          </select>
-        </div>
-        <button onclick="addCustomer()" class="w-full bg-slate-900 text-white py-3 rounded-xl">Add customer</button>
-      </div>
-    </main>
-  </div>`;
-}
-
-function toggleJarsSelect() {
-  const mode = document.getElementById('newMode')?.value || document.getElementById('editMode')?.value;
-  const wrap = document.getElementById('jarsSelectWrap') || document.getElementById('editJarsWrap');
-  if (wrap) wrap.style.display = (mode === 'Daily' || mode === 'Alternate') ? 'block' : 'none';
-}
-
-function addCustomer() {
-  const name = document.getElementById('newName').value.trim();
-  const pin = document.getElementById('newPin').value;
-  const price = parseInt(document.getElementById('newPrice').value) || 20;
-  const mode = document.getElementById('newMode').value;
-  const jarsPerDay = (mode === 'Daily' || mode === 'Alternate') ? (parseInt(document.getElementById('newJars')?.value) || 1) : 1;
-  if (!name || pin.length !== 4) { alert('Enter name and 4-digit PIN'); return; }
-  state.customers.push({
-    id: Date.now(),
-    name,
-    pin,
-    jarPrice: price,
-    mode,
-    jarsPerDay,
-    deliveries: [],
-    payments: [],
-    pendingRequest: 0
-  });
-  save();
-  alert('Customer added!');
-  state.currentView = 'records';
-  render();
-}
-
-function recordsView() {
-  const t = getTotals();
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <button onclick="state.currentView='ownerDash'; render()" class="text-sm text-slate-500">← Back</button>
-        <span class="font-semibold">Records & payments</span>
-        <div></div>
-      </div>
-    </header>
-    <main class="max-w-2xl mx-auto px-4 py-6">
-      <input id="searchCust" oninput="filterCustomers()" class="input mb-4" placeholder="Search customer">
-      <div class="grid grid-cols-3 gap-3 mb-6">
-        <div class="card p-4 text-center">
-          <div class="text-xs text-slate-400">TOTAL BILLED</div>
-          <div class="text-xl font-bold text-blue-600">₹${t.billed}</div>
-        </div>
-        <div class="card p-4 text-center">
-          <div class="text-xs text-slate-400">COLLECTED</div>
-          <div class="text-xl font-bold text-blue-600">₹${t.collected}</div>
-        </div>
-        <div class="card p-4 text-center">
-          <div class="text-xs text-slate-400">PENDING</div>
-          <div class="text-xl font-bold text-blue-600">₹${t.pending}</div>
-        </div>
-      </div>
-      <div id="customerList">
-        ${state.customers.map(c => customerCard(c)).join('')}
-      </div>
-    </main>
-  </div>`;
-}
-
-function customerCard(c) {
-  const jars = (c.deliveries || []).reduce((s,d)=>s+d.jars,0);
-  const total = jars * c.jarPrice;
-  const paid = (c.payments || []).reduce((s,p)=>s+p.amount,0);
-  const pending = total - paid;
-  return `
-  <div class="card p-4 mb-3" data-name="${c.name.toLowerCase()}">
-    <div class="flex items-center justify-between mb-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center font-semibold text-blue-600">${c.name[0].toUpperCase()}</div>
-        <div>
-          <div class="font-medium">${c.name}</div>
-          <div class="text-xs text-slate-400">${c.mode} · ₹${c.jarPrice}/jar ${c.jarsPerDay > 1 ? '· '+c.jarsPerDay+' jars' : ''}</div>
-        </div>
-      </div>
-      <div class="flex gap-2">
-        <button onclick="openEdit(${c.id})" class="text-xs bg-blue-50 text-blue-600 px-3 py-1 rounded-lg">Edit</button>
-        <button onclick="deleteCustomer(${c.id})" class="text-xs bg-rose-50 text-rose-600 px-3 py-1 rounded-lg">Delete</button>
-      </div>
-    </div>
-    <div class="grid grid-cols-4 text-sm mb-3">
-      <div><div class="text-xs text-slate-400">JARS</div><div class="font-semibold">${jars}</div></div>
-      <div><div class="text-xs text-slate-400">TOTAL</div><div class="font-semibold">₹${total}</div></div>
-      <div><div class="text-xs text-slate-400">PAID</div><div class="font-semibold">₹${paid}</div></div>
-      <div class="text-right">
-        <div class="text-xs text-slate-400">ADD PAYMENT ₹</div>
-        <input id="pay-${c.id}" type="number" class="input w-20 text-sm py-1 px-2" value="0">
-      </div>
-    </div>
-    <div class="flex items-center justify-between">
-      <div class="${pending > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'} badge">${pending > 0 ? '₹'+pending+' pending' : 'Settled'}</div>
-      <button onclick="addPayment(${c.id})" class="bg-slate-100 hover:bg-slate-200 px-4 py-1.5 rounded-lg text-sm">Add</button>
-    </div>
-  </div>`;
-}
-
-function filterCustomers() {
-  const q = document.getElementById('searchCust').value.toLowerCase();
-  document.querySelectorAll('[data-name]').forEach(el => {
-    el.style.display = el.dataset.name.includes(q) ? '' : 'none';
-  });
-}
-
-function addPayment(id) {
-  const amount = parseInt(document.getElementById('pay-'+id).value) || 0;
-  if (amount <= 0) return;
-  const c = state.customers.find(x => x.id === id);
-  if (!c.payments) c.payments = [];
-  c.payments.push({ date: new Date().toISOString().slice(0,10), amount });
-  save();
-  render();
-}
-
-function openEdit(id) {
-  state.editingCustomer = state.customers.find(c => c.id === id);
-  state.currentView = 'editCustomer';
-  render();
-}
-
-function deleteCustomer(id) {
-  if (!confirm('Delete this customer? This cannot be undone.')) return;
-  state.customers = state.customers.filter(c => c.id !== id);
-  save();
-  render();
-}
-
-function editCustomerView() {
-  const c = state.editingCustomer;
-  if (!c) { state.currentView = 'records'; return recordsView(); }
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <button onclick="state.currentView='records'; render()" class="text-sm text-slate-500">← Back</button>
-        <span class="font-semibold">Edit customer</span>
-        <div></div>
-      </div>
-    </header>
-    <main class="max-w-md mx-auto px-4 py-8">
-      <div class="card p-6">
-        <h2 class="text-xl font-semibold mb-6">Edit ${c.name}</h2>
-        <label class="text-sm text-slate-600">Name</label>
-        <input id="editName" class="input mb-4" value="${c.name}">
-        <label class="text-sm text-slate-600">PIN</label>
-        <input id="editPin" class="input mb-4" value="${c.pin}" maxlength="4">
-        <div class="grid grid-cols-2 gap-4 mb-4">
-          <div>
-            <label class="text-sm text-slate-600">Jar price</label>
-            <input id="editPrice" class="input" value="${c.jarPrice}">
-          </div>
-          <div>
-            <label class="text-sm text-slate-600">Mode</label>
-            <select id="editMode" class="input" onchange="toggleJarsSelect()">
-              <option value="Daily" ${c.mode==='Daily'?'selected':''}>Daily</option>
-              <option value="On request" ${c.mode==='On request'?'selected':''}>On request</option>
-              <option value="Alternate" ${c.mode==='Alternate'?'selected':''}>Alternate</option>
-            </select>
-          </div>
-        </div>
-        <div id="editJarsWrap" style="display:${(c.mode==='Daily'||c.mode==='Alternate')?'block':'none'}">
-          <label class="text-sm text-slate-600">Jars per delivery</label>
-          <select id="editJars" class="input mb-6">
-            <option value="1" ${c.jarsPerDay==1?'selected':''}>1 jar every day</option>
-            <option value="2" ${c.jarsPerDay==2?'selected':''}>2 jars every day</option>
-            <option value="3" ${c.jarsPerDay==3?'selected':''}>3 jars every day</option>
-          </select>
-        </div>
-        <button onclick="saveEdit()" class="w-full bg-slate-900 text-white py-3 rounded-xl">Save changes</button>
-      </div>
-    </main>
-  </div>`;
-}
-
-function saveEdit() {
-  const c = state.editingCustomer;
-  if (!c) return;
-  c.name = document.getElementById('editName').value.trim();
-  c.pin = document.getElementById('editPin').value;
-  c.jarPrice = parseInt(document.getElementById('editPrice').value) || 20;
-  c.mode = document.getElementById('editMode').value;
-  if (c.mode === 'Daily' || c.mode === 'Alternate') {
-    c.jarsPerDay = parseInt(document.getElementById('editJars')?.value) || 1;
-  }
-  save();
-  state.editingCustomer = null;
-  state.currentView = 'records';
-  render();
-}
-
-function deliveriesView() {
-  const today = '2026-12-07';
-  const due = state.customers.filter(c => {
-    const alreadyDeliveredToday = (c.deliveries || []).some(d => d.date === today);
-    if (alreadyDeliveredToday || c.skippedToday) return false;
-    return c.mode === 'Daily' || (c.pendingRequest && c.pendingRequest > 0);
-  });
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <button onclick="state.currentView='ownerDash'; render()" class="text-sm text-slate-500">← Back</button>
-        <span class="font-semibold">Today’s deliveries</span>
-        <div></div>
-      </div>
-    </header>
-    <main class="max-w-2xl mx-auto px-4 py-6">
-      <div class="card p-6 text-center mb-6">
-        <div class="text-xs text-slate-400 tracking-wider">CUSTOMER RECORDS</div>
-        <h2 class="text-xl font-semibold">Today’s deliveries</h2>
-        <p class="text-sm text-slate-500">Mark a jar delivered to update the sheet.</p>
-        ${due.length === 0 ? `
-          <div class="mt-8">
-            <div class="w-16 h-16 mx-auto bg-blue-50 rounded-full flex items-center justify-center text-2xl text-blue-500 mb-3">✓</div>
-            <div class="font-semibold">All done for today</div>
-            <div class="text-sm text-slate-400">Every delivery due today is marked delivered.</div>
-          </div>
-        ` : ''}
-      </div>
-      ${due.map(c => {
-        const req = c.pendingRequest || 0;
-        const defaultJars = c.mode === 'Daily' ? (c.jarsPerDay || 1) : (req || 1);
-        return `
-        <div class="card p-4 mb-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center font-semibold text-blue-600">${c.name[0].toUpperCase()}</div>
-              <div>
-                <div class="font-medium">${c.name}</div>
-                <div class="text-xs text-slate-400">${c.mode} · ₹${c.jarPrice}/jar</div>
-                ${req ? `<div class="text-xs text-amber-600">${req} jars requested</div>` : ''}
-                ${c.bookingInfo ? `<div class="text-xs text-blue-600">Booking: ${c.bookingInfo.date} ${c.bookingInfo.time}</div>` : ''}
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button onclick="adjustJars(${c.id}, -1)" class="w-8 h-8 rounded-full bg-slate-100">−</button>
-              <span id="jars-${c.id}" class="font-semibold">${defaultJars}</span>
-              <button onclick="adjustJars(${c.id}, 1)" class="w-8 h-8 rounded-full bg-slate-100">+</button>
-            </div>
-          </div>
-          <div class="mt-3 flex gap-2">
-            <button onclick="markDelivered(${c.id})" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-sm">Delivered</button>
-            <button onclick="cancelRequest(${c.id})" class="text-slate-400 px-3 text-xl">×</button>
-          </div>
-        </div>`;
-      }).join('')}
-    </main>
-  </div>`;
-}
-
-function adjustJars(id, delta) {
-  const el = document.getElementById('jars-'+id);
-  if (!el) return;
-  let n = parseInt(el.textContent) + delta;
-  if (n < 0) n = 0;
-  el.textContent = n;
-}
-
-function markDelivered(id) {
-  const jarsEl = document.getElementById('jars-'+id);
-  const jars = jarsEl ? (parseInt(jarsEl.textContent) || 1) : 1;
-  const c = state.customers.find(x => x.id === id);
-  if (!c) return;
-  if (!c.deliveries) c.deliveries = [];
-  c.deliveries.push({ date: '2026-12-07', jars });
-  if (c.pendingRequest) c.pendingRequest = Math.max(0, (c.pendingRequest || 0) - jars);
-  save();
-  render();
-}
-
-function cancelRequest(id) {
-  const c = state.customers.find(x => x.id === id);
-  if (!c) return;
-  c.pendingRequest = 0;
-  c.skippedToday = true;
-  save();
-  render();
-}
-
-function bookOrderView() {
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back</button>
-        <span class="font-semibold">Book Order</span>
-        <div></div>
-      </div>
-    </header>
-    <main class="max-w-md mx-auto px-4 py-8">
-      <div class="card p-6">
-        <h2 class="text-xl font-semibold mb-1">Book Water Jars</h2>
-        <p class="text-sm text-slate-500 mb-6">Fill details to send a booking request. ₹${BOOKING_PRICE} per jar.</p>
-        
-        <label class="text-sm text-slate-600">Name</label>
-        <input id="bookName" class="input mb-3" placeholder="Your full name">
-        
-        <label class="text-sm text-slate-600">Mobile No.</label>
-        <input id="bookMobile" class="input mb-3" placeholder="10-digit mobile number" type="tel">
-        
-        <label class="text-sm text-slate-600">Address</label>
-        <textarea id="bookAddress" class="input mb-3 h-20" placeholder="Full delivery address"></textarea>
-        
-        <label class="text-sm text-slate-600">No. of Jars</label>
-        <input id="bookJars" type="number" min="1" value="1" class="input mb-3" oninput="updateBookingTotal()">
-        
-        <div class="grid grid-cols-2 gap-3 mb-4">
-          <div>
-            <label class="text-sm text-slate-600">Date</label>
-            <input id="bookDate" type="date" class="input" value="2026-12-08">
-          </div>
-          <div>
-            <label class="text-sm text-slate-600">Time</label>
-            <input id="bookTime" type="time" class="input" value="10:00">
-          </div>
-        </div>
-        
-        <div class="bg-blue-50 rounded-xl p-4 mb-4 text-center">
-          <div class="text-sm text-slate-500">Total Amount</div>
-          <div id="bookTotal" class="text-3xl font-bold text-blue-600">₹${BOOKING_PRICE}</div>
-          <div class="text-xs text-slate-400">₹${BOOKING_PRICE} × jars</div>
-        </div>
-        
-        <button onclick="submitBooking()" class="w-full bg-slate-900 text-white py-3 rounded-xl">Send Request</button>
-      </div>
-    </main>
-  </div>`;
-}
-
-function updateBookingTotal() {
-  const jars = parseInt(document.getElementById('bookJars')?.value) || 1;
-  const totalEl = document.getElementById('bookTotal');
-  if (totalEl) totalEl.textContent = '₹' + (jars * BOOKING_PRICE);
-}
-
-function submitBooking() {
-  const name = document.getElementById('bookName').value.trim();
-  const mobile = document.getElementById('bookMobile').value.trim();
-  const address = document.getElementById('bookAddress').value.trim();
-  const jars = parseInt(document.getElementById('bookJars').value) || 1;
-  const date = document.getElementById('bookDate').value;
-  const time = document.getElementById('bookTime').value;
-  if (!name || !mobile || !address) { alert('Please fill Name, Mobile and Address'); return; }
-  const total = jars * BOOKING_PRICE;
-  state.bookings.push({
-    id: Date.now(),
-    name, mobile, address, jars, date, time, total,
-    status: 'pending',
-    created: new Date().toISOString()
-  });
-  save();
-  alert('Booking request sent! Total: ₹' + total + '. Admin will review and contact you.');
+function signOutCustomer() {
+  state.currentCustomer = null;
   state.currentView = 'landing';
   render();
 }
 
-function bookingsView() {
-  const pending = state.bookings.filter(b => b.status === 'pending' || !b.status);
+function ownerLoginView() {
+  return `
+  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+      <div class="card p-8">
+        <h2 class="text-xl font-semibold mb-6">Owner admin</h2>
+        <input id="adminPass" type="password" class="input mb-6" placeholder="Admin password">
+        <button onclick="ownerLogin()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-medium">Sign in</button>
+        <div id="adminMsg" class="text-sm text-red-600 mt-3 text-center"></div>
+      </div>
+      <div class="text-center mt-6">
+        <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function ownerLogin() {
+  const pass = document.getElementById('adminPass').value;
+  const msg = document.getElementById('adminMsg');
+  if (pass === ADMIN_PASSWORD) {
+    state.ownerLoggedIn = true;
+    state.currentView = 'ownerDash';
+    render();
+  } else {
+    msg.textContent = 'Wrong password';
+  }
+}
+
+function ownerDashView() {
   return `
   <div class="min-h-screen bg-slate-50">
     <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <button onclick="state.currentView='ownerDash'; render()" class="text-sm text-slate-500">← Back</button>
-        <span class="font-semibold">Booking Requests</span>
-        <div></div>
+      <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+        <span class="font-semibold">Owner Dashboard</span>
+        <button onclick="state.ownerLoggedIn=false; state.currentView='landing'; render()" class="text-sm text-slate-500">Sign out</button>
       </div>
     </header>
-    <main class="max-w-2xl mx-auto px-4 py-6">
-      ${pending.length === 0 ? '<div class="card p-8 text-center text-slate-400">No pending booking requests</div>' : ''}
-      ${pending.map(b => `
-        <div class="card p-4 mb-3">
-          <div class="flex justify-between items-start mb-2">
+    <main class="max-w-4xl mx-auto px-4 py-8">
+      <h1 class="text-2xl font-bold mb-6">Customers (${state.customers.length})</h1>
+      <div class="space-y-3">
+        ${state.customers.map(c => `
+          <div class="card p-4 flex justify-between items-center">
             <div>
-              <div class="font-semibold">${b.name}</div>
-              <div class="text-sm text-slate-500">${b.mobile}</div>
+              <div class="font-medium">${c.name}</div>
+              <div class="text-xs text-slate-500">PIN: ${c.pin} · ${c.mode} · ₹${c.jarPrice}/jar</div>
             </div>
-            <div class="text-right">
-              <div class="font-bold text-blue-600">₹${b.total}</div>
-              <div class="text-xs text-slate-400">${b.jars} jars</div>
-            </div>
+            <div class="text-sm text-slate-400">${(c.deliveries||[]).reduce((s,d)=>s+d.jars,0)} jars</div>
           </div>
-          <div class="text-sm text-slate-600 mb-1">${b.address}</div>
-          <div class="text-xs text-slate-400 mb-3">${b.date} at ${b.time}</div>
-          <div class="flex gap-2">
-            <button onclick="acceptBooking(${b.id})" class="text-xs bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-lg font-medium">Accept</button>
-            <button onclick="rejectBooking(${b.id})" class="text-xs bg-rose-50 text-rose-700 px-4 py-1.5 rounded-lg">Reject</button>
-          </div>
-        </div>
-      `).join('')}
+        `).join('')}
+      </div>
+      <p class="mt-8 text-sm text-slate-500">All customer data is stored in Firebase Realtime Database. Any phone can sign in with the correct name + PIN.</p>
     </main>
   </div>`;
 }
 
-function acceptBooking(id) {
-  const b = state.bookings.find(x => x.id === id);
-  if (!b) return;
-  const pin = prompt('Set 4-digit PIN for this customer:', '1234');
-  if (!pin || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
-    alert('Please enter a valid 4-digit PIN');
-    return;
-  }
-  // Create customer
-  const newCust = {
-    id: Date.now(),
-    name: b.name,
-    pin: pin,
-    jarPrice: BOOKING_PRICE,
-    mode: 'On request',
-    jarsPerDay: 1,
-    deliveries: [],
-    payments: [],
-    pendingRequest: b.jars,
-    mobile: b.mobile,
-    address: b.address,
-    bookingInfo: {
-      date: b.date,
-      time: b.time,
-      jars: b.jars,
-      total: b.total
-    }
-  };
-  state.customers.push(newCust);
-  b.status = 'accepted';
-  b.customerId = newCust.id;
-  save();
-  alert('Accepted! Customer added with PIN: ' + pin + '. It will appear on deliveries for ' + b.date);
-  render();
-}
-
-function rejectBooking(id) {
-  if (!confirm('Reject this booking request?')) return;
-  const b = state.bookings.find(x => x.id === id);
-  if (b) b.status = 'rejected';
-  save();
-  render();
-}
-
-function attachEvents() {
-  setTimeout(() => {
-    if (document.getElementById('newMode')) toggleJarsSelect();
-    if (document.getElementById('editMode')) toggleJarsSelect();
-    if (document.getElementById('bookJars')) updateBookingTotal();
-  }, 50);
-}
-
-// Init
-initializeFirebase();
+// Start
+document.addEventListener('DOMContentLoaded', initializeFirebase);
 </script>
 </body>
 </html>
