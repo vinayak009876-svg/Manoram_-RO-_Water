@@ -1,750 +1,535 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manoran RO Water</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<style>
-  body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
-  .card { background: white; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-  .btn-primary { background: #2563eb; color: white; border-radius: 9999px; font-weight: 500; }
-  .btn-primary:hover { background: #1d4ed8; }
-  .input { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; width: 100%; outline: none; }
-  .input:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,0.3); }
-  .badge { border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
-  .nav-blur { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manoran RO Water</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
+  <script src="https://tailwindcss.com"></script>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+    .card { background: white; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .btn-primary { background: #2563eb; color: white; border-radius: 9999px; font-weight: 500; transition: background 0.15s; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .input { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; width: 100%; outline: none; }
+    .input:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,0.3); }
+    .badge { border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
+    .nav-blur { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }
+  </style>
 </head>
 <body class="min-h-screen">
-<div id="app"></div>
+  <div id="app"></div>
 
-<script>
-const ADMIN_PASSWORD = "Vinay$3232$";
-const BOOKING_PRICE = 25;
+  <script>
+    const ADMIN_PASSWORD = "Vinay$3232$";
+    const BOOKING_PRICE = 25;
 
-let state = {
-  currentView: 'landing',
-  ownerLoggedIn: false,
-  currentCustomer: null,
-  customers: [],
-  bookings: [],
-  loading: true,
-  error: null
-};
+    let state = {
+      currentView: 'landing',
+      ownerLoggedIn: false,
+      currentCustomer: null,
+      customers: [],
+      bookings: [],
+      loading: true,
+      saving: false,
+      error: null
+    };
 
-// Firebase config
-const firebaseConfig = {
-  apiKey: "AIzaSyAZW3hTWOoJOVRNO4uy_IAVZSA15B5IGlo",
-  authDomain: "hanuman-c2854.firebaseapp.com",
-  databaseURL: "https://hanuman-c2854-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "hanuman-c2854",
-  storageBucket: "hanuman-c2854.firebasestorage.app",
-  messagingSenderId: "921293946516",
-  appId: "1:921293946516:web:755637f544a8b4ada7be81"
-};
+    const firebaseConfig = {
+      apiKey: "AIzaSyAZW3hTWOoJOVRNO4uy_IAVZSA15B5IGlo",
+      authDomain: "firebaseapp.com",
+      databaseURL: "https://firebasedatabase.app",
+      projectId: "hanuman-c2854",
+      storageBucket: "hanuman-c2854.firebasestorage.app",
+      messagingSenderId: "921293946516",
+      appId: "1:921293946516:web:755637f544a8b4ada7be81"
+    };
 
-const FIREBASE_DB_URL = firebaseConfig.databaseURL;
-const FIREBASE_DATA_URL = `${FIREBASE_DB_URL}/manoramRO.json`;
-let firebaseStream = null;
+    const FIREBASE_DATA_URL = `${firebaseConfig.databaseURL}/manoramRO.json`;
+    let firebaseStream = null;
 
-// ---- Firebase helpers ----
-async function loadFirebaseData() {
-  const response = await fetch(FIREBASE_DATA_URL);
-  if (!response.ok) {
-    throw new Error(`Firebase read failed (${response.status})`);
-  }
-  return await response.json();
-}
-
-async function saveToFirebase() {
-  const snapshot = {
-    customers: state.customers,
-    bookings: state.bookings
-  };
-  const response = await fetch(FIREBASE_DATA_URL, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(snapshot)
-  });
-  if (!response.ok) {
-    throw new Error(`Firebase write failed (${response.status})`);
-  }
-}
-
-function applyFirebaseData(data) {
-  if (!data || typeof data !== 'object') return;
-  if (Array.isArray(data.customers)) state.customers = data.customers;
-  if (Array.isArray(data.bookings)) state.bookings = data.bookings;
-
-  // Keep current customer in sync if they exist
-  if (state.currentCustomer) {
-    const fresh = state.customers.find(c => String(c.id) === String(state.currentCustomer.id));
-    state.currentCustomer = fresh || null;
-    if (!state.currentCustomer && state.currentView === 'customerDash') {
-      state.currentView = 'customerLogin';
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
     }
-  }
-}
 
-function startLiveSync() {
-  if (firebaseStream) firebaseStream.close();
-  firebaseStream = new EventSource(FIREBASE_DATA_URL);
-  firebaseStream.addEventListener('put', async (event) => {
-    try {
-      const msg = JSON.parse(event.data);
-      if (msg.path === '/') applyFirebaseData(msg.data);
-      else {
-        const latest = await loadFirebaseData();
-        applyFirebaseData(latest);
-      }
-      if (!state.loading) render();
-    } catch (e) {
-      console.error('Live update error', e);
+    function escapeHTML(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
-  });
-  firebaseStream.addEventListener('patch', async () => {
-    try {
-      const latest = await loadFirebaseData();
-      applyFirebaseData(latest);
-      if (!state.loading) render();
-    } catch (e) {
-      console.error('Live patch error', e);
+
+    // ---- Firebase Helpers ----
+    async function loadFirebaseData() {
+      const response = await fetch(FIREBASE_DATA_URL);
+      if (!response.ok) throw new Error(`Firebase read failed (${response.status})`);
+      return await response.json();
     }
-  });
-}
 
-async function initializeFirebase() {
-  state.loading = true;
-  state.error = null;
-  render();
-  try {
-    let data = await loadFirebaseData();
-    if (data === null) {
-      // First time: seed with default customers so login works
-      state.customers = [
-        { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-07', jars:1}], payments: [{date:'2026-12-07', amount:20}], pendingRequest: 0 },
-        { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [{date:'2026-12-05', jars:5}], payments: [], pendingRequest: 0 },
-        { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-06', jars:3}], payments: [], pendingRequest: 0 },
-        { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [{date:'2026-12-04', jars:5}], payments: [], pendingRequest: 0 },
-        { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0 }
-      ];
-      state.bookings = [];
-      await saveToFirebase();
-    } else {
-      applyFirebaseData(data);
-    }
-    startLiveSync();
-    state.loading = false;
-    render();
-  } catch (error) {
-    console.error(error);
-    state.error = 'Could not connect to Firebase. Check database rules and internet. ' + error.message;
-    state.loading = false;
-    render();
-  }
-}
-
-// ---- Views ----
-function render() {
-  const app = document.getElementById('app');
-  if (state.loading) {
-    app.innerHTML = `<div class="min-h-screen flex items-center justify-center"><div class="text-slate-500">Connecting to Firebase…</div></div>`;
-    return;
-  }
-  if (state.error) {
-    app.innerHTML = `
-      <div class="min-h-screen flex items-center justify-center p-4">
-        <div class="card p-6 max-w-md text-center">
-          <div class="text-red-600 font-semibold mb-2">Connection error</div>
-          <div class="text-sm text-slate-600 mb-4">${state.error}</div>
-          <button onclick="initializeFirebase()" class="btn-primary px-6 py-2">Retry</button>
-        </div>
-      </div>`;
-    return;
-  }
-
-  switch (state.currentView) {
-    case 'landing': app.innerHTML = landingView(); break;
-    case 'customerLogin': app.innerHTML = customerLoginView(); break;
-    case 'customerDash': app.innerHTML = customerDashView(); break;
-    case 'ownerLogin': app.innerHTML = ownerLoginView(); break;
-    case 'ownerDash': app.innerHTML = ownerDashView(); break;
-    default: app.innerHTML = landingView();
-  }
-}
-
-function landingView() {
-  return `
-  <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-sky-50">
-    <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
-      <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold">RO</div>
-          <span class="font-semibold text-lg">Manoran RO Water</span>
-        </div>
-        <div class="flex gap-2 sm:gap-4 items-center">
-          <button onclick="state.currentView='customerLogin'; render()" class="text-sm text-slate-600">Customer sign in</button>
-          <button onclick="state.currentView='ownerLogin'; render()" class="text-sm bg-blue-600 text-white px-4 py-2 rounded-full">Owner admin</button>
-        </div>
-      </div>
-    </header>
-    <main class="max-w-5xl mx-auto px-4 pt-16 pb-20 text-center">
-      <h1 class="text-4xl sm:text-5xl font-bold text-slate-900 mb-4">The easy way<br>to keep your<br><span class="text-blue-600">water flowing.</span></h1>
-      <p class="text-lg text-slate-600 mb-8">Reliable RO water jars. Sign in works on any phone via Firebase.</p>
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
-        <button onclick="state.currentView='customerLogin'; render()" class="btn-primary px-8 py-4 text-lg">Customer portal</button>
-        <button onclick="state.currentView='ownerLogin'; render()" class="bg-white border border-slate-200 px-8 py-4 rounded-full text-lg">Owner admin</button>
-      </div>
-      <p class="mt-8 text-sm text-slate-500">Customer Support: <a href="tel:8840636312" class="text-blue-600 font-medium">8840636312</a></p>
-    </main>
-  </div>`;
-}
-
-function customerLoginView() {
-  return `
-  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md">
-      <div class="card p-8">
-        <h2 class="text-xl font-semibold mb-2">Customer sign in</h2>
-        <p class="text-sm text-slate-500 mb-6">Works on any phone. Data comes from Firebase.</p>
-        <label class="text-sm text-slate-600 block mb-1">Your name</label>
-        <input id="custName" class="input mb-4" placeholder="Enter your name">
-        <label class="text-sm text-slate-600 block mb-1">4-digit PIN</label>
-        <input id="custPin" type="password" maxlength="4" class="input mb-6" placeholder="••••">
-        <button onclick="customerLogin()" class="w-full bg-slate-800 text-white py-3 rounded-xl font-medium">Open my record</button>
-        <div id="loginMsg" class="text-sm text-red-600 mt-3 text-center"></div>
-      </div>
-      <div class="text-center mt-6">
-        <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back to home</button>
-      </div>
-    </div>
-  </div>`;
-}
-
-async function customerLogin() {
-  const nameInput = document.getElementById('custName');
-  const pinInput = document.getElementById('custPin');
-  const msg = document.getElementById('loginMsg');
-  const name = nameInput.value.trim().toLowerCase();
-  const pin = pinInput.value;
-
-  if (!name || !pin) {
-    msg.textContent = 'Please enter name and PIN';
-    return;
-  }
-
-  msg.textContent = 'Checking…';
-  try {
-    // Always pull the latest customers from Firebase before checking login
-    const data = await loadFirebaseData();
-    applyFirebaseData(data || {});
-
-    const cust = state.customers.find(c => c.name.toLowerCase() === name && c.pin === pin);
-    if (cust) {
-      state.currentCustomer = cust;
-      state.currentView = 'customerDash';
+    async function saveToFirebase() {
+      state.saving = true;
       render();
-    } else {
-      msg.textContent = 'Invalid name or PIN';
-    }
-  } catch (e) {
-    msg.textContent = 'Could not reach Firebase. Try again.';
-    console.error(e);
-  }
-}
-
-function customerDashView() {
-  const c = state.currentCustomer;
-  if (!c) { state.currentView = 'customerLogin'; return customerLoginView(); }
-
-  const jars = (c.deliveries || []).reduce((s, d) => s + d.jars, 0);
-  const total = jars * (c.jarPrice || 20);
-  const paid = (c.payments || []).reduce((s, p) => s + p.amount, 0);
-  const pending = total - paid;
-
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b border-slate-100">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
-          <span class="font-semibold">Manoran RO Water</span>
-        </div>
-        <button onclick="signOutCustomer()" class="text-sm text-slate-500">Sign out</button>
-      </div>
-    </header>
-    <main class="max-w-2xl mx-auto px-4 py-8">
-      <div class="text-xs text-slate-400 tracking-wider mb-1">MY WATER DESK</div>
-      <h1 class="text-3xl font-bold text-slate-900 mb-1">Welcome, ${c.name}</h1>
-      <p class="text-slate-500 mb-4">Your record is synced in real time from Firebase.</p>
-      <span class="badge bg-emerald-50 text-emerald-700 text-xs">Live from Firebase</span>
-
-      <div class="card p-6 mt-6">
-        <div class="text-sm text-slate-500">Your plan</div>
-        <div class="font-semibold text-lg">${c.mode || 'On request'}</div>
-        <div class="text-sm text-slate-500">₹${c.jarPrice || 20} per jar</div>
-      </div>
-
-      <div class="card p-6 mt-4">
-        <div class="text-sm text-slate-500">Your bill</div>
-        <div class="font-semibold text-lg ${pending > 0 ? 'text-amber-600' : 'text-emerald-600'}">${pending > 0 ? '₹' + pending + ' pending' : 'Settled'}</div>
-        <div class="text-xs text-slate-400 mt-1">${jars} jars · ₹${total} total · ₹${paid} paid</div>
-      </div>
-
-      <div class="card p-6 mt-4">
-        <div class="font-medium mb-2">Recent deliveries</div>
-        ${(c.deliveries || []).slice().reverse().slice(0, 5).map(d => `
-          <div class="flex justify-between text-sm py-1 border-b border-slate-100 last:border-0">
-            <span>${d.date}</span>
-            <span>${d.jars} jar${d.jars > 1 ? 's' : ''}</span>
-          </div>
-        `).join('') || '<div class="text-sm text-slate-400">No deliveries yet</div>'}
-      </div>
-    </main>
-  </div>`;
-}
-
-function signOutCustomer() {
-  state.currentCustomer = null;
-  state.currentView = 'landing';
-  render();
-}
-
-function ownerLoginView() {
-  return `
-  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md">
-      <div class="card p-8">
-        <h2 class="text-xl font-semibold mb-6">Owner admin</h2>
-        <input id="adminPass" type="password" class="input mb-6" placeholder="Admin password">
-        <button onclick="ownerLogin()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-medium">Sign in</button>
-        <div id="adminMsg" class="text-sm text-red-600 mt-3 text-center"></div>
-      </div>
-      <div class="text-center mt-6">
-        <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back</button>
-      </div>
-    </div>
-  </div>`;
-}
-
-function ownerLogin() {
-  const pass = document.getElementById('adminPass').value;
-  const msg = document.getElementById('adminMsg');
-  if (pass === ADMIN_PASSWORD) {
-    state.ownerLoggedIn = true;
-    state.currentView = 'ownerDash';
-    render();
-  } else {
-    msg.textContent = 'Wrong password';
-  }
-}
-
-function ownerDashView() {
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-        <span class="font-semibold">Owner Dashboard</span>
-        <button onclick="state.ownerLoggedIn=false; state.currentView='landing'; render()" class="text-sm text-slate-500">Sign out</button>
-      </div>
-    </header>
-    <main class="max-w-4xl mx-auto px-4 py-8">
-      <h1 class="text-2xl font-bold mb-6">Customers (${state.customers.length})</h1>
-      <div class="space-y-3">
-        ${state.customers.map(c => `
-          <div class="card p-4 flex justify-between items-center">
-            <div>
-              <div class="font-medium">${c.name}</div>
-              <div class="text-xs text-slate-500">PIN: ${c.pin} · ${c.mode} · ₹${c.jarPrice}/jar</div>
-            </div>
-            <div class="text-sm text-slate-400">${(c.deliveries||[]).reduce((s,d)=>s+d.jars,0)} jars</div>
-          </div>
-        `).join('')}
-      </div>
-      <p class="mt-8 text-sm text-slate-500">All customer data is stored in Firebase Realtime Database. Any phone can sign in with the correct name + PIN.</p>
-    </main>
-  </div>`;
-}
-
-// Start
-document.addEventListener('DOMContentLoaded', initializeFirebase);
-</script>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manoran RO Water</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<style>
-  body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
-  .card { background: white; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-  .btn-primary { background: #2563eb; color: white; border-radius: 9999px; font-weight: 500; }
-  .btn-primary:hover { background: #1d4ed8; }
-  .input { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; width: 100%; outline: none; }
-  .input:focus { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,0.3); }
-  .badge { border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
-  .nav-blur { backdrop-filter: blur(12px); background: rgba(255,255,255,0.85); }
-</style>
-</head>
-<body class="min-h-screen">
-<div id="app"></div>
-
-<script>
-const ADMIN_PASSWORD = "Vinay$3232$";
-const BOOKING_PRICE = 25;
-
-let state = {
-  currentView: 'landing',
-  ownerLoggedIn: false,
-  currentCustomer: null,
-  customers: [],
-  bookings: [],
-  loading: true,
-  error: null
-};
-
-// Firebase config
-const firebaseConfig = {
-  apiKey: "AIzaSyAZW3hTWOoJOVRNO4uy_IAVZSA15B5IGlo",
-  authDomain: "hanuman-c2854.firebaseapp.com",
-  databaseURL: "https://hanuman-c2854-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "hanuman-c2854",
-  storageBucket: "hanuman-c2854.firebasestorage.app",
-  messagingSenderId: "921293946516",
-  appId: "1:921293946516:web:755637f544a8b4ada7be81"
-};
-
-const FIREBASE_DB_URL = firebaseConfig.databaseURL;
-const FIREBASE_DATA_URL = `${FIREBASE_DB_URL}/manoramRO.json`;
-let firebaseStream = null;
-
-// ---- Firebase helpers ----
-async function loadFirebaseData() {
-  const response = await fetch(FIREBASE_DATA_URL);
-  if (!response.ok) {
-    throw new Error(`Firebase read failed (${response.status})`);
-  }
-  return await response.json();
-}
-
-async function saveToFirebase() {
-  const snapshot = {
-    customers: state.customers,
-    bookings: state.bookings
-  };
-  const response = await fetch(FIREBASE_DATA_URL, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(snapshot)
-  });
-  if (!response.ok) {
-    throw new Error(`Firebase write failed (${response.status})`);
-  }
-}
-
-function applyFirebaseData(data) {
-  if (!data || typeof data !== 'object') return;
-  if (Array.isArray(data.customers)) state.customers = data.customers;
-  if (Array.isArray(data.bookings)) state.bookings = data.bookings;
-
-  // Keep current customer in sync if they exist
-  if (state.currentCustomer) {
-    const fresh = state.customers.find(c => String(c.id) === String(state.currentCustomer.id));
-    state.currentCustomer = fresh || null;
-    if (!state.currentCustomer && state.currentView === 'customerDash') {
-      state.currentView = 'customerLogin';
-    }
-  }
-}
-
-function startLiveSync() {
-  if (firebaseStream) firebaseStream.close();
-  firebaseStream = new EventSource(FIREBASE_DATA_URL);
-  firebaseStream.addEventListener('put', async (event) => {
-    try {
-      const msg = JSON.parse(event.data);
-      if (msg.path === '/') applyFirebaseData(msg.data);
-      else {
-        const latest = await loadFirebaseData();
-        applyFirebaseData(latest);
+      try {
+        const snapshot = { customers: state.customers, bookings: state.bookings };
+        const response = await fetch(FIREBASE_DATA_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(snapshot)
+        });
+        if (!response.ok) throw new Error(`Firebase write failed (${response.status})`);
+      } catch (err) {
+        alert("Failed to save to Firebase: " + err.message);
+      } finally {
+        state.saving = false;
+        render();
       }
-      if (!state.loading) render();
-    } catch (e) {
-      console.error('Live update error', e);
     }
-  });
-  firebaseStream.addEventListener('patch', async () => {
-    try {
-      const latest = await loadFirebaseData();
-      applyFirebaseData(latest);
-      if (!state.loading) render();
-    } catch (e) {
-      console.error('Live patch error', e);
+
+    function applyFirebaseData(data) {
+      if (!data || typeof data !== 'object') return;
+      if (Array.isArray(data.customers)) state.customers = data.customers;
+      if (Array.isArray(data.bookings)) state.bookings = data.bookings;
+
+      if (state.currentCustomer) {
+        const fresh = state.customers.find(c => String(c.id) === String(state.currentCustomer.id));
+        state.currentCustomer = fresh || null;
+        if (!state.currentCustomer && state.currentView === 'customerDash') {
+          state.currentView = 'customerLogin';
+        }
+      }
     }
-  });
-}
 
-async function initializeFirebase() {
-  state.loading = true;
-  state.error = null;
-  render();
-  try {
-    let data = await loadFirebaseData();
-    if (data === null) {
-      // First time: seed with default customers so login works
-      state.customers = [
-        { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-07', jars:1}], payments: [{date:'2026-12-07', amount:20}], pendingRequest: 0 },
-        { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [{date:'2026-12-05', jars:5}], payments: [], pendingRequest: 0 },
-        { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-06', jars:3}], payments: [], pendingRequest: 0 },
-        { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [{date:'2026-12-04', jars:5}], payments: [], pendingRequest: 0 },
-        { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0 }
-      ];
-      state.bookings = [];
-      await saveToFirebase();
-    } else {
-      applyFirebaseData(data);
+    function startLiveSync() {
+      if (firebaseStream) firebaseStream.close();
+      try {
+        firebaseStream = new EventSource(FIREBASE_DATA_URL);
+        firebaseStream.addEventListener('put', async (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.path === '/') applyFirebaseData(msg.data);
+            else {
+              const latest = await loadFirebaseData();
+              applyFirebaseData(latest);
+            }
+            if (!state.loading && !state.saving) render();
+          } catch (e) { console.error('Live update error', e); }
+        });
+        firebaseStream.addEventListener('patch', async () => {
+          try {
+            const latest = await loadFirebaseData();
+            applyFirebaseData(latest);
+            if (!state.loading && !state.saving) render();
+          } catch (e) { console.error('Live patch error', e); }
+        });
+      } catch (e) {
+        console.warn('SSE stream unavailable', e);
+      }
     }
-    startLiveSync();
-    state.loading = false;
-    render();
-  } catch (error) {
-    console.error(error);
-    state.error = 'Could not connect to Firebase. Check database rules and internet. ' + error.message;
-    state.loading = false;
-    render();
-  }
-}
 
-// ---- Views ----
-function render() {
-  const app = document.getElementById('app');
-  if (state.loading) {
-    app.innerHTML = `<div class="min-h-screen flex items-center justify-center"><div class="text-slate-500">Connecting to Firebase…</div></div>`;
-    return;
-  }
-  if (state.error) {
-    app.innerHTML = `
-      <div class="min-h-screen flex items-center justify-center p-4">
-        <div class="card p-6 max-w-md text-center">
-          <div class="text-red-600 font-semibold mb-2">Connection error</div>
-          <div class="text-sm text-slate-600 mb-4">${state.error}</div>
-          <button onclick="initializeFirebase()" class="btn-primary px-6 py-2">Retry</button>
-        </div>
-      </div>`;
-    return;
-  }
-
-  switch (state.currentView) {
-    case 'landing': app.innerHTML = landingView(); break;
-    case 'customerLogin': app.innerHTML = customerLoginView(); break;
-    case 'customerDash': app.innerHTML = customerDashView(); break;
-    case 'ownerLogin': app.innerHTML = ownerLoginView(); break;
-    case 'ownerDash': app.innerHTML = ownerDashView(); break;
-    default: app.innerHTML = landingView();
-  }
-}
-
-function landingView() {
-  return `
-  <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-sky-50">
-    <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
-      <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold">RO</div>
-          <span class="font-semibold text-lg">Manoran RO Water</span>
-        </div>
-        <div class="flex gap-2 sm:gap-4 items-center">
-          <button onclick="state.currentView='customerLogin'; render()" class="text-sm text-slate-600">Customer sign in</button>
-          <button onclick="state.currentView='ownerLogin'; render()" class="text-sm bg-blue-600 text-white px-4 py-2 rounded-full">Owner admin</button>
-        </div>
-      </div>
-    </header>
-    <main class="max-w-5xl mx-auto px-4 pt-16 pb-20 text-center">
-      <h1 class="text-4xl sm:text-5xl font-bold text-slate-900 mb-4">The easy way<br>to keep your<br><span class="text-blue-600">water flowing.</span></h1>
-      <p class="text-lg text-slate-600 mb-8">Reliable RO water jars. Sign in works on any phone via Firebase.</p>
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
-        <button onclick="state.currentView='customerLogin'; render()" class="btn-primary px-8 py-4 text-lg">Customer portal</button>
-        <button onclick="state.currentView='ownerLogin'; render()" class="bg-white border border-slate-200 px-8 py-4 rounded-full text-lg">Owner admin</button>
-      </div>
-      <p class="mt-8 text-sm text-slate-500">Customer Support: <a href="tel:8840636312" class="text-blue-600 font-medium">8840636312</a></p>
-    </main>
-  </div>`;
-}
-
-function customerLoginView() {
-  return `
-  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md">
-      <div class="card p-8">
-        <h2 class="text-xl font-semibold mb-2">Customer sign in</h2>
-        <p class="text-sm text-slate-500 mb-6">Works on any phone. Data comes from Firebase.</p>
-        <label class="text-sm text-slate-600 block mb-1">Your name</label>
-        <input id="custName" class="input mb-4" placeholder="Enter your name">
-        <label class="text-sm text-slate-600 block mb-1">4-digit PIN</label>
-        <input id="custPin" type="password" maxlength="4" class="input mb-6" placeholder="••••">
-        <button onclick="customerLogin()" class="w-full bg-slate-800 text-white py-3 rounded-xl font-medium">Open my record</button>
-        <div id="loginMsg" class="text-sm text-red-600 mt-3 text-center"></div>
-      </div>
-      <div class="text-center mt-6">
-        <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back to home</button>
-      </div>
-    </div>
-  </div>`;
-}
-
-async function customerLogin() {
-  const nameInput = document.getElementById('custName');
-  const pinInput = document.getElementById('custPin');
-  const msg = document.getElementById('loginMsg');
-  const name = nameInput.value.trim().toLowerCase();
-  const pin = pinInput.value;
-
-  if (!name || !pin) {
-    msg.textContent = 'Please enter name and PIN';
-    return;
-  }
-
-  msg.textContent = 'Checking…';
-  try {
-    // Always pull the latest customers from Firebase before checking login
-    const data = await loadFirebaseData();
-    applyFirebaseData(data || {});
-
-    const cust = state.customers.find(c => c.name.toLowerCase() === name && c.pin === pin);
-    if (cust) {
-      state.currentCustomer = cust;
-      state.currentView = 'customerDash';
+    async function initializeFirebase() {
+      state.loading = true;
+      state.error = null;
       render();
-    } else {
-      msg.textContent = 'Invalid name or PIN';
+      try {
+        const data = await loadFirebaseData();
+        if (data === null) {
+          state.customers = [
+            { id: 1, name: 'dinesh store', pin: '1111', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-07', jars:1}], payments: [{date:'2026-12-07', amount:20}], pendingRequest: 0 },
+            { id: 2, name: 'pankaj', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [{date:'2026-12-05', jars:5}], payments: [], pendingRequest: 0 },
+            { id: 3, name: 'sanu', pin: '3333', jarPrice: 20, mode: 'Daily', jarsPerDay: 1, deliveries: [{date:'2026-12-06', jars:3}], payments: [], pendingRequest: 0 },
+            { id: 4, name: 'sunil', pin: '4444', jarPrice: 20, mode: 'Alternate', jarsPerDay: 1, deliveries: [{date:'2026-12-04', jars:5}], payments: [], pendingRequest: 0 },
+            { id: 5, name: 'Harshit', pin: '2222', jarPrice: 20, mode: 'On request', jarsPerDay: 1, deliveries: [], payments: [], pendingRequest: 0 }
+          ];
+          state.bookings = [];
+          await saveToFirebase();
+        } else {
+          applyFirebaseData(data);
+        }
+        startLiveSync();
+        state.loading = false;
+        render();
+      } catch (error) {
+        console.error(error);
+        state.error = 'Could not connect to Firebase. Check database rules and internet. ' + error.message;
+        state.loading = false;
+        render();
+      }
     }
-  } catch (e) {
-    msg.textContent = 'Could not reach Firebase. Try again.';
-    console.error(e);
-  }
-}
 
-function customerDashView() {
-  const c = state.currentCustomer;
-  if (!c) { state.currentView = 'customerLogin'; return customerLoginView(); }
-
-  const jars = (c.deliveries || []).reduce((s, d) => s + d.jars, 0);
-  const total = jars * (c.jarPrice || 20);
-  const paid = (c.payments || []).reduce((s, p) => s + p.amount, 0);
-  const pending = total - paid;
-
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b border-slate-100">
-      <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
-          <span class="font-semibold">Manoran RO Water</span>
-        </div>
-        <button onclick="signOutCustomer()" class="text-sm text-slate-500">Sign out</button>
-      </div>
-    </header>
-    <main class="max-w-2xl mx-auto px-4 py-8">
-      <div class="text-xs text-slate-400 tracking-wider mb-1">MY WATER DESK</div>
-      <h1 class="text-3xl font-bold text-slate-900 mb-1">Welcome, ${c.name}</h1>
-      <p class="text-slate-500 mb-4">Your record is synced in real time from Firebase.</p>
-      <span class="badge bg-emerald-50 text-emerald-700 text-xs">Live from Firebase</span>
-
-      <div class="card p-6 mt-6">
-        <div class="text-sm text-slate-500">Your plan</div>
-        <div class="font-semibold text-lg">${c.mode || 'On request'}</div>
-        <div class="text-sm text-slate-500">₹${c.jarPrice || 20} per jar</div>
-      </div>
-
-      <div class="card p-6 mt-4">
-        <div class="text-sm text-slate-500">Your bill</div>
-        <div class="font-semibold text-lg ${pending > 0 ? 'text-amber-600' : 'text-emerald-600'}">${pending > 0 ? '₹' + pending + ' pending' : 'Settled'}</div>
-        <div class="text-xs text-slate-400 mt-1">${jars} jars · ₹${total} total · ₹${paid} paid</div>
-      </div>
-
-      <div class="card p-6 mt-4">
-        <div class="font-medium mb-2">Recent deliveries</div>
-        ${(c.deliveries || []).slice().reverse().slice(0, 5).map(d => `
-          <div class="flex justify-between text-sm py-1 border-b border-slate-100 last:border-0">
-            <span>${d.date}</span>
-            <span>${d.jars} jar${d.jars > 1 ? 's' : ''}</span>
-          </div>
-        `).join('') || '<div class="text-sm text-slate-400">No deliveries yet</div>'}
-      </div>
-    </main>
-  </div>`;
-}
-
-function signOutCustomer() {
-  state.currentCustomer = null;
-  state.currentView = 'landing';
-  render();
-}
-
-function ownerLoginView() {
-  return `
-  <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md">
-      <div class="card p-8">
-        <h2 class="text-xl font-semibold mb-6">Owner admin</h2>
-        <input id="adminPass" type="password" class="input mb-6" placeholder="Admin password">
-        <button onclick="ownerLogin()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-medium">Sign in</button>
-        <div id="adminMsg" class="text-sm text-red-600 mt-3 text-center"></div>
-      </div>
-      <div class="text-center mt-6">
-        <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500">← Back</button>
-      </div>
-    </div>
-  </div>`;
-}
-
-function ownerLogin() {
-  const pass = document.getElementById('adminPass').value;
-  const msg = document.getElementById('adminMsg');
-  if (pass === ADMIN_PASSWORD) {
-    state.ownerLoggedIn = true;
-    state.currentView = 'ownerDash';
-    render();
-  } else {
-    msg.textContent = 'Wrong password';
-  }
-}
-
-function ownerDashView() {
-  return `
-  <div class="min-h-screen bg-slate-50">
-    <header class="nav-blur sticky top-0 border-b">
-      <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-        <span class="font-semibold">Owner Dashboard</span>
-        <button onclick="state.ownerLoggedIn=false; state.currentView='landing'; render()" class="text-sm text-slate-500">Sign out</button>
-      </div>
-    </header>
-    <main class="max-w-4xl mx-auto px-4 py-8">
-      <h1 class="text-2xl font-bold mb-6">Customers (${state.customers.length})</h1>
-      <div class="space-y-3">
-        ${state.customers.map(c => `
-          <div class="card p-4 flex justify-between items-center">
-            <div>
-              <div class="font-medium">${c.name}</div>
-              <div class="text-xs text-slate-500">PIN: ${c.pin} · ${c.mode} · ₹${c.jarPrice}/jar</div>
+    // ---- Views ----
+    function render() {
+      const app = document.getElementById('app');
+      if (state.loading) {
+        app.innerHTML = `<div class="min-h-screen flex items-center justify-center"><div class="text-slate-500">Connecting to Firebase…</div></div>`;
+        return;
+      }
+      if (state.error) {
+        app.innerHTML = `
+          <div class="min-h-screen flex items-center justify-center p-4">
+            <div class="card p-6 max-w-md text-center">
+              <div class="text-red-600 font-semibold mb-2">Connection error</div>
+              <div class="text-sm text-slate-600 mb-4">${escapeHTML(state.error)}</div>
+              <button onclick="initializeFirebase()" class="btn-primary px-6 py-2">Retry</button>
             </div>
-            <div class="text-sm text-slate-400">${(c.deliveries||[]).reduce((s,d)=>s+d.jars,0)} jars</div>
-          </div>
-        `).join('')}
-      </div>
-      <p class="mt-8 text-sm text-slate-500">All customer data is stored in Firebase Realtime Database. Any phone can sign in with the correct name + PIN.</p>
-    </main>
-  </div>`;
-}
+          </div>`;
+        return;
+      }
 
-// Start
-document.addEventListener('DOMContentLoaded', initializeFirebase);
-</script>
+      switch (state.currentView) {
+        case 'landing': app.innerHTML = landingView(); break;
+        case 'customerLogin': app.innerHTML = customerLoginView(); break;
+        case 'customerDash': app.innerHTML = customerDashView(); break;
+        case 'ownerLogin': app.innerHTML = ownerLoginView(); break;
+        case 'ownerDash': app.innerHTML = ownerDashView(); break;
+        default: app.innerHTML = landingView();
+      }
+    }
+
+    function landingView() {
+      return `
+        <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-sky-50">
+          <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
+            <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold">RO</div>
+                <span class="font-semibold text-lg">Manoran RO Water</span>
+              </div>
+              <div class="flex gap-3 sm:gap-4 items-center">
+                <button onclick="state.currentView='customerLogin'; render()" class="text-sm text-slate-600 hover:text-slate-900">Customer sign in</button>
+                <button onclick="state.currentView='ownerLogin'; render()" class="text-sm bg-blue-600 text-white px-4 py-2 rounded-full hover:bg-blue-700">Owner admin</button>
+              </div>
+            </div>
+          </header>
+          <main class="max-w-5xl mx-auto px-4 pt-16 pb-20 text-center">
+            <h1 class="text-4xl sm:text-5xl font-bold text-slate-900 mb-4">The easy way<br>to keep your<br><span class="text-blue-600">water flowing.</span></h1>
+            <p class="text-lg text-slate-600 mb-8">Reliable RO water jars. Sign in works on any phone via Firebase.</p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+              <button onclick="state.currentView='customerLogin'; render()" class="btn-primary px-8 py-4 text-lg">Customer portal</button>
+              <button onclick="state.currentView='ownerLogin'; render()" class="bg-white border border-slate-200 px-8 py-4 rounded-full text-lg hover:bg-slate-50">Owner admin</button>
+            </div>
+            <p class="mt-8 text-sm text-slate-500">Customer Support: <a href="tel:8840636312" class="text-blue-600 font-medium">8840636312</a></p>
+          </main>
+        </div>`;
+    }
+
+    function customerLoginView() {
+      return `
+        <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+          <div class="w-full max-w-md">
+            <form onsubmit="event.preventDefault(); customerLogin();" class="card p-8">
+              <h2 class="text-xl font-semibold mb-2">Customer sign in</h2>
+              <p class="text-sm text-slate-500 mb-6">Works on any phone. Data comes from Firebase.</p>
+              <label class="text-sm text-slate-600 block mb-1">Your name</label>
+              <input id="custName" class="input mb-4" placeholder="Enter your name" required>
+              <label class="text-sm text-slate-600 block mb-1">4-digit PIN</label>
+              <input id="custPin" type="password" inputmode="numeric" maxlength="4" class="input mb-6" placeholder="••••" required>
+              <button type="submit" class="w-full bg-slate-800 text-white py-3 rounded-xl font-medium hover:bg-slate-900">Open my record</button>
+              <div id="loginMsg" class="text-sm text-red-600 mt-3 text-center"></div>
+            </form>
+            <div class="text-center mt-6">
+              <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500 hover:text-slate-800">← Back to home</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function customerLogin() {
+      const name = document.getElementById('custName').value.trim().toLowerCase();
+      const pin = document.getElementById('custPin').value.trim();
+      const msg = document.getElementById('loginMsg');
+      if (!name || !pin) {
+        msg.textContent = 'Please enter name and PIN';
+        return;
+      }
+      msg.textContent = 'Checking…';
+      try {
+        const data = await loadFirebaseData();
+        applyFirebaseData(data || {});
+        const cust = state.customers.find(c => c.name.trim().toLowerCase() === name && String(c.pin) === pin);
+        if (cust) {
+          state.currentCustomer = cust;
+          state.currentView = 'customerDash';
+          render();
+        } else {
+          msg.textContent = 'Invalid name or PIN';
+        }
+      } catch (e) {
+        msg.textContent = 'Could not reach Firebase. Try again.';
+        console.error(e);
+      }
+    }
+
+    function customerDashView() {
+      const c = state.currentCustomer;
+      if (!c) { state.currentView = 'customerLogin'; return customerLoginView(); }
+
+      const jars = (c.deliveries || []).reduce((s, d) => s + Number(d.jars || 0), 0);
+      const total = jars * (c.jarPrice || 20);
+      const paid = (c.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+      const pending = total - paid;
+
+      return `
+        <div class="min-h-screen bg-slate-50">
+          <header class="nav-blur sticky top-0 border-b border-slate-100">
+            <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">RO</div>
+                <span class="font-semibold">Manoran RO Water</span>
+              </div>
+              <button onclick="signOutCustomer()" class="text-sm text-slate-500 hover:text-slate-800">Sign out</button>
+            </div>
+          </header>
+          <main class="max-w-2xl mx-auto px-4 py-8">
+            <div class="text-xs text-slate-400 tracking-wider mb-1">MY WATER DESK</div>
+            <h1 class="text-3xl font-bold text-slate-900 mb-1">Welcome, ${escapeHTML(c.name)}</h1>
+            <p class="text-slate-500 mb-4">Your record is synced in real time from Firebase.</p>
+            <span class="badge bg-emerald-50 text-emerald-700 text-xs">${state.saving ? 'Syncing…' : 'Live from Firebase'}</span>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+              <div class="card p-6">
+                <div class="text-sm text-slate-500">Your plan</div>
+                <div class="font-semibold text-lg mt-1">${escapeHTML(c.mode || 'On request')}</div>
+                <div class="text-sm text-slate-500">₹${c.jarPrice || 20} per jar</div>
+              </div>
+              <div class="card p-6">
+                <div class="text-sm text-slate-500">Your bill</div>
+                <div class="font-semibold text-lg mt-1 ${pending > 0 ? 'text-amber-600' : 'text-emerald-600'}">
+                  ${pending > 0 ? '₹' + pending + ' pending' : 'Settled'}
+                </div>
+                <div class="text-xs text-slate-400 mt-1">${jars} jars · ₹${total} total · ₹${paid} paid</div>
+              </div>
+            </div>
+
+            <div class="card p-6 mt-4">
+              <div class="font-medium mb-2">Request extra water jars</div>
+              ${c.pendingRequest > 0 ? `
+                <div class="text-sm text-amber-700 bg-amber-50 p-3 rounded-xl flex justify-between items-center">
+                  <span>Pending request: <strong>${c.pendingRequest} jar(s)</strong></span>
+                  <button onclick="requestCustomerJars(0)" class="text-xs underline text-amber-800">Cancel</button>
+                </div>
+              ` : `
+                <div class="flex gap-2">
+                  <input id="reqJarsQty" type="number" min="1" max="20" value="1" class="input max-w-[100px]">
+                  <button onclick="requestCustomerJars(Number(document.getElementById('reqJarsQty').value))" class="btn-primary px-5 py-2 text-sm">Request Jars</button>
+                </div>
+              `}
+            </div>
+
+            <div class="card p-6 mt-4">
+              <div class="font-medium mb-2">Recent deliveries</div>
+              ${(c.deliveries || []).slice().reverse().slice(0, 10).map(d => `
+                <div class="flex justify-between text-sm py-2 border-b border-slate-100 last:border-0">
+                  <span>${escapeHTML(d.date)}</span>
+                  <span class="font-medium">${d.jars} jar${d.jars > 1 ? 's' : ''}</span>
+                </div>
+              `).join('') || '<div class="text-sm text-slate-400">No deliveries yet</div>'}
+            </div>
+
+            <div class="card p-6 mt-4">
+              <div class="font-medium mb-2">Payment history</div>
+              ${(c.payments || []).slice().reverse().slice(0, 10).map(p => `
+                <div class="flex justify-between text-sm py-2 border-b border-slate-100 last:border-0">
+                  <span>${escapeHTML(p.date)}</span>
+                  <span class="text-emerald-600 font-medium">₹${p.amount}</span>
+                </div>
+              `).join('') || '<div class="text-sm text-slate-400">No payments recorded yet</div>'}
+            </div>
+          </main>
+        </div>`;
+    }
+
+    async function requestCustomerJars(qty) {
+      if (!state.currentCustomer || qty < 0) return;
+      const idx = state.customers.findIndex(c => String(c.id) === String(state.currentCustomer.id));
+      if (idx === -1) return;
+      state.customers[idx].pendingRequest = qty;
+      state.currentCustomer = state.customers[idx];
+      await saveToFirebase();
+    }
+
+    function signOutCustomer() {
+      state.currentCustomer = null;
+      state.currentView = 'landing';
+      render();
+    }
+
+    function ownerLoginView() {
+      return `
+        <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+          <div class="w-full max-w-md">
+            <form onsubmit="event.preventDefault(); ownerLogin();" class="card p-8">
+              <h2 class="text-xl font-semibold mb-6">Owner admin</h2>
+              <input id="adminPass" type="password" class="input mb-6" placeholder="Admin password" required>
+              <button type="submit" class="w-full bg-blue-600 text-white py-3 rounded-xl font-medium hover:bg-blue-700">Sign in</button>
+              <div id="adminMsg" class="text-sm text-red-600 mt-3 text-center"></div>
+            </form>
+            <div class="text-center mt-6">
+              <button onclick="state.currentView='landing'; render()" class="text-sm text-slate-500 hover:text-slate-800">← Back</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function ownerLogin() {
+      const pass = document.getElementById('adminPass').value;
+      const msg = document.getElementById('adminMsg');
+      if (pass === ADMIN_PASSWORD) {
+        state.ownerLoggedIn = true;
+        state.currentView = 'ownerDash';
+        render();
+      } else {
+        msg.textContent = 'Wrong password';
+      }
+    }
+
+    function ownerDashView() {
+      if (!state.ownerLoggedIn) { state.currentView = 'ownerLogin'; return ownerLoginView(); }
+
+      const totalPendingAll = state.customers.reduce((acc, c) => {
+        const jars = (c.deliveries || []).reduce((s, d) => s + Number(d.jars || 0), 0);
+        const paid = (c.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+        return acc + (jars * (c.jarPrice || 20) - paid);
+      }, 0);
+
+      return `
+        <div class="min-h-screen bg-slate-50 pb-16">
+          <header class="nav-blur sticky top-0 z-10 border-b border-slate-100">
+            <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="font-semibold">Owner Dashboard</span>
+                <span class="text-xs text-slate-400">${state.saving ? 'Saving…' : 'Synced'}</span>
+              </div>
+              <button onclick="state.ownerLoggedIn=false; state.currentView='landing'; render()" class="text-sm text-slate-500 hover:text-slate-800">Sign out</button>
+            </div>
+          </header>
+
+          <main class="max-w-4xl mx-auto px-4 py-8">
+            <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+              <div>
+                <h1 class="text-2xl font-bold">Customers (${state.customers.length})</h1>
+                <p class="text-sm text-slate-500">Total pending balance across all customers: <strong class="text-amber-600">₹${totalPendingAll}</strong></p>
+              </div>
+            </div>
+
+            <!-- Add Customer Form -->
+            <form onsubmit="event.preventDefault(); addCustomer();" class="card p-5 mb-8">
+              <div class="text-sm font-semibold mb-3">Add New Customer</div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <input id="newCustName" class="input text-sm" placeholder="Customer name" required>
+                <input id="newCustPin" class="input text-sm" maxlength="4" inputmode="numeric" placeholder="4-digit PIN" required>
+                <input id="newCustPrice" type="number" class="input text-sm" value="20" placeholder="Price/jar" required>
+                <select id="newCustMode" class="input text-sm">
+                  <option value="Daily">Daily</option>
+                  <option value="Alternate">Alternate</option>
+                  <option value="On request">On request</option>
+                </select>
+              </div>
+              <button type="submit" class="btn-primary px-5 py-2 text-sm mt-3">+ Add Customer</button>
+            </form>
+
+            <!-- Customer List -->
+            <div class="space-y-4">
+              ${state.customers.map(c => {
+                const jars = (c.deliveries || []).reduce((s, d) => s + Number(d.jars || 0), 0);
+                const total = jars * (c.jarPrice || 20);
+                const paid = (c.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+                const due = total - paid;
+
+                return `
+                  <div class="card p-5">
+                    <div class="flex flex-wrap justify-between items-start gap-2">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="font-semibold text-lg">${escapeHTML(c.name)}</span>
+                          ${c.pendingRequest > 0 ? `<span class="badge bg-amber-100 text-amber-800">Requested ${c.pendingRequest} jar(s)</span>` : ''}
+                        </div>
+                        <div class="text-xs text-slate-500 mt-0.5">PIN: ${escapeHTML(c.pin)} · ${escapeHTML(c.mode)} · ₹${c.jarPrice}/jar</div>
+                      </div>
+                      <div class="text-right">
+                        <div class="font-semibold ${due > 0 ? 'text-amber-600' : 'text-emerald-600'}">
+                          ${due > 0 ? '₹' + due + ' due' : 'Settled'}
+                        </div>
+                        <div class="text-xs text-slate-400">${jars} jars (₹${total} total · ₹${paid} paid)</div>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-slate-100">
+                      <button onclick="logDelivery(${c.id}, ${c.pendingRequest > 0 ? c.pendingRequest : 1})" class="bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-xs font-medium">
+                        + Log ${c.pendingRequest > 0 ? c.pendingRequest : 1} Jar(s)
+                      </button>
+                      <button onclick="promptDelivery(${c.id})" class="bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-1.5 rounded-lg text-xs font-medium">
+                        + Custom Jars
+                      </button>
+                      <button onclick="promptPayment(${c.id}, ${due > 0 ? due : c.jarPrice})" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 rounded-lg text-xs font-medium">
+                        + Record Payment
+                      </button>
+                      <button onclick="deleteCustomer(${c.id})" class="ml-auto text-xs text-red-500 hover:underline">
+                        Remove
+                      </button>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </main>
+        </div>`;
+    }
+
+    async function addCustomer() {
+      const name = document.getElementById('newCustName').value.trim();
+      const pin = document.getElementById('newCustPin').value.trim();
+      const jarPrice = Number(document.getElementById('newCustPrice').value) || 20;
+      const mode = document.getElementById('newCustMode').value;
+      if (!name || !pin) return;
+
+      const nextId = state.customers.reduce((max, c) => Math.max(max, Number(c.id) || 0), 0) + 1;
+      state.customers.push({
+        id: nextId,
+        name,
+        pin,
+        jarPrice,
+        mode,
+        jarsPerDay: 1,
+        deliveries: [],
+        payments: [],
+        pendingRequest: 0
+      });
+      await saveToFirebase();
+    }
+
+    async function logDelivery(custId, jarsCount) {
+      const qty = Number(jarsCount);
+      if (!qty || qty <= 0) return;
+      const c = state.customers.find(x => Number(x.id) === Number(custId));
+      if (!c) return;
+      if (!Array.isArray(c.deliveries)) c.deliveries = [];
+      c.deliveries.push({ date: todayISO(), jars: qty });
+      c.pendingRequest = 0;
+      await saveToFirebase();
+    }
+
+    function promptDelivery(custId) {
+      const val = prompt("Enter number of jars delivered:", "2");
+      if (val !== null) logDelivery(custId, Number(val));
+    }
+
+    async function promptPayment(custId, suggestedAmount) {
+      const val = prompt("Enter payment amount received (₹):", String(suggestedAmount || 20));
+      const amt = Number(val);
+      if (!amt || amt <= 0) return;
+      const c = state.customers.find(x => Number(x.id) === Number(custId));
+      if (!c) return;
+      if (!Array.isArray(c.payments)) c.payments = [];
+      c.payments.push({ date: todayISO(), amount: amt });
+      await saveToFirebase();
+    }
+
+    async function deleteCustomer(custId) {
+      if (!confirm("Remove this customer and all their history?")) return;
+      state.customers = state.customers.filter(x => Number(x.id) !== Number(custId));
+      await saveToFirebase();
+    }
+
+    document.addEventListener('DOMContentLoaded', initializeFirebase);
+  </script>
 </body>
 </html>
