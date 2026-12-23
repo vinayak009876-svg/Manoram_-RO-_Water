@@ -104,32 +104,26 @@ function applyFirebaseData(data, shouldRender=true){
   const typing=active && ['INPUT','TEXTAREA','SELECT'].includes(active.tagName);
   if(shouldRender && !typing) render();
 }
-
 let firebaseStream=null;
 function startFirebaseLiveSync(){
-  if(firebaseStream) firebaseStream.close();
-  firebaseStream = new EventSource(FIREBASE_DATA_URL);
-  firebaseStream.addEventListener('put', async e=>{
+  setInterval(async ()=>{
     try{
-      const msg=JSON.parse(e.data);
-      if(msg.path==='/') applyFirebaseData(msg.data);
-      else { const latest=await loadFirebaseData(); applyFirebaseData(latest); }
-    }catch(err){ console.error(err); }
-  });
-  firebaseStream.addEventListener('error', ()=>console.warn('Firebase live retrying...'));
+      const latest = await loadFirebaseData();
+      if(latest) applyFirebaseData(latest, true);
+    }catch(e){ console.warn('Firebase poll failed', e); }
+  }, 5000);
 }
-
 async function init(){
   render();
   try{
     const data = await loadFirebaseData();
     if(data===null){
       // FIX 6: Don't wipe - use local if exists, else defaults
-      const localC = JSON.parse(localStorage.getItem('manoran_customers')||'null');
-      const localB = JSON.parse(localStorage.getItem('manoran_bookings')||'null');
+      const localC = JSON.parse(localStorage.getItem('manoran_customers') || localStorage.getItem('manoram_customers') || localStorage.getItem('customers') || 'null');
+      const localB = JSON.parse(localStorage.getItem('manoran_bookings') || localStorage.getItem('manoram_bookings') || localStorage.getItem('bookings') || 'null');
       state.customers = Array.isArray(localC) && localC.length ? localC : defaultCustomers;
       state.bookings = Array.isArray(localB) ? localB : [];
-      await save(false);
+      await save(false);;
     } else {
       applyFirebaseData(data, true);
       if(state.customers.length===0){ state.customers=defaultCustomers; await save(false); render(); }
