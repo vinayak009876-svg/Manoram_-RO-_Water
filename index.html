@@ -204,11 +204,27 @@ function customerLoginView(){
   <button onclick="customerLogin()" class="w-full bg-slate-800 text-white py-3 rounded-xl">Open my record</button></div>
   <div class="text-center mt-6"><button onclick="state.currentView='landing';render()" class="text-sm text-slate-500">← Back to home</button></div></div></div>`;
 }
-function customerLogin(){
+async function customerLogin(){
   const name=(document.getElementById('custName').value||'').trim().toLowerCase();
   const pin=(document.getElementById('custPin').value||'').trim();
-  const cust=state.customers.find(c=>String(c.name).toLowerCase()===name && String(c.pin)===pin);
-  if(cust){ state.currentCustomer=cust; state.currentView='customerDash'; render(); } else alert('Invalid name or PIN');
+  if(!name || !pin) return alert('Enter name and PIN');
+
+  try{
+    showToast('Checking...');
+    const latest = await loadFirebaseData();
+    if(latest) applyFirebaseData(latest, false);
+  }catch(e){
+    console.error(e);
+  }
+
+  const cust=state.customers.find(c=>String(c.name).trim().toLowerCase()===name && String(c.pin).trim()===pin);
+  if(cust){ 
+    state.currentCustomer=cust; 
+    state.currentView='customerDash'; 
+    render(); 
+  } else {
+    alert('Invalid name or PIN');
+  }
 }
 
 function customerDashView(){
